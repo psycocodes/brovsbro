@@ -40,6 +40,7 @@ Open question for Backend: how "done playing" is detected per game (many are thi
 
 ## Working agreements
 
+- Read the latest entries in `docs/PROGRESS-LOG.md` before starting; add an entry (newest at top) when you finish a session. Agents do this too.
 - Keep changes inside your workstream's area unless coordinated with the owner.
 - Update this file when a decision (stack, API shape, scoring rule) is made.
 - Small, focused commits; do not commit secrets.
