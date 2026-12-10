@@ -24,6 +24,21 @@ Shared log for everyone working on Bro vs Bro: humans **and** their agents. Read
 
 ## Entries
 
+### 2026-12-10 — Letsbecool + Claude — Games list
+**Done:** Applied the owner's games-list decisions across `CLAUDE.md`, `docs/games.md`, the web docs and `FakeGameRepository`.
+**Decisions:** (also copied into CLAUDE.md)
+- GeoGuessr deferred from v1 (moved to a Deferred section in `docs/games.md`; MANUAL signal and "I'm done" fallback code kept).
+- No native iOS app. iPhone users use the web client; iOS Safari has no `share_target`, so "Paste result" is the primary capture method there.
+- Crossword split into **NYT Mini** (free) and **NYT Crossword** (needs an NYT Games subscription).
+- Minemillion is **Minellion** (minellion.io). Krillion's official site is krillion.io.
+- Poople and neal.fun games are separate entries. neal.fun is not in `FakeGameRepository` until we know which games.
+- Cut the Shape is kept but unidentified.
+**Needs:**
+- @Mohikshit — what is Cut the Shape (site/game)?
+- @all — which neal.fun games, if any?
+**Next:** Verify share format and reset for Krillion, Noillirk, Minellion, Minute Cryptic; confirm the NYT Crossword daily URL.
+**Links:** PR #1; `docs/games.md`
+
 ### 2026-12-10 — Letsbecool + Claude — Android / repo setup
 **Done:** Set up the monorepo layout (`android/`, `backend/`, `web/`, `design/`, `docs/`). Scaffolded the Android app (Kotlin + Jetpack Compose, single-activity, placeholder screens, fake data, a game WebView that captures share-button results). Added CI that builds the Android app. Researched the web client and game-completion detection; wrote handouts for each workstream.
 **Decisions:** Android stack = Kotlin + Jetpack Compose (owner-confirmed). Repo is a monorepo with one top-level folder per workstream.
