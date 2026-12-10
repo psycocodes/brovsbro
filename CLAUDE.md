@@ -5,6 +5,7 @@ Local + global leaderboard for daily games. Friend groups play the same daily ga
 ## v1 scope
 
 - Browser games only; mobile version included in v1.
+- No native iOS app. iPhone users play via the web client (browser). iOS Safari doesn't support PWA `share_target`, so the "Paste result" flow is the primary capture method on iPhone.
 - Do not scaffold code for a workstream until its owner confirms the stack (see Decisions).
 
 ## Decisions
