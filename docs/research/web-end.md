@@ -30,7 +30,7 @@ Android is different: the native app owns the WebView, so it can inject a script
 | Android app (fallback) | Custom Tab / browser (needed for Google-login sites) | Register the app as an Android share target (`ACTION_SEND text/plain`); player shares the result to Bro vs Bro | One tap |
 | Web PWA on Android Chrome | New tab | PWA `share_target`: the player shares straight to the installed PWA | One tap |
 | Web on desktop / iOS Safari | New tab | "Paste result" button (`navigator.clipboard.readText()` on click) + a text box fallback | Two taps |
-| Any | — | "I'm done" button for games with no share output (e.g. GeoGuessr until verified) | Honour system |
+| Any | — | "I'm done" button for games with no share output (e.g. login-gated games with no share output) | Honour system |
 
 ### Clipboard reading: what to expect
 
@@ -62,7 +62,7 @@ Android is different: the native app owns the WebView, so it can inject a script
 ## Risks and open questions
 
 - **Terms of service:** we link out and only read text the player chose to share. We don't scrape or re-host games. Keep it that way.
-- **Google Sign-In inside WebViews is blocked.** Games that need a login (GeoGuessr) should open in a Custom Tab on Android, using the share-target fallback above.
+- **Google Sign-In inside WebViews is blocked.** Games that need a login (e.g. GeoGuessr if it returns; deferred from v1) should open in a Custom Tab on Android, using the share-target fallback above.
 - **Day boundaries differ per game.** Some reset at local midnight, some at a fixed UTC time (see `docs/games.md`). The backend must define "today" per game, or the web "Today" list and streaks will disagree with the game.
 - **Cheating:** pasted text can be faked. For friend groups that's acceptable for v1. The backend can still reject wrong puzzle numbers and duplicates.
 - **Realtime chat on web** depends on Kai's transport choice (WebSocket, SSE or a hosted service).

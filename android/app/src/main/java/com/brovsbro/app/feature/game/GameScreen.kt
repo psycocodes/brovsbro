@@ -57,7 +57,7 @@ class GameViewModel(
         viewModelScope.launch { results.submit(result) }
     }
 
-    /** Fallback for games with no share output (e.g. GeoGuessr). */
+    /** Fallback for games with no share output (e.g. login-gated games, such as GeoGuessr if it returns). */
     fun markDoneManually() = onResultCaptured(
         CapturedResult(gameId, "manual", CaptureSource.MANUAL, System.currentTimeMillis()),
     )

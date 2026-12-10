@@ -20,8 +20,9 @@ import com.brovsbro.app.data.model.CapturedResult
  * Hosts a third-party daily game and reports the share text when the player taps Share.
  *
  * Known limits (see docs/research/web-end.md):
- * - Google Sign-In is blocked inside WebViews; games needing a login (GeoGuessr, NYT
- *   accounts) must use email/password there, or be opened in a Custom Tab instead.
+ * - Google Sign-In is blocked inside WebViews; games needing a login (NYT accounts,
+ *   or GeoGuessr if it returns) must use email/password there, or be opened in a
+ *   Custom Tab instead.
  * - The JS bridge is visible to every frame the WebView loads; it only accepts text.
  */
 @SuppressLint("SetJavaScriptEnabled")
