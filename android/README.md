@@ -12,7 +12,7 @@ cd android
 ./gradlew testDebugUnitTest      # JVM unit tests
 ```
 
-Needs JDK 17+ and Android SDK 37. CI (`.github/workflows/android.yml`) builds every push that touches `android/` and uploads the debug APK as an artifact.
+Needs JDK 17+ and Android SDK 37.2. CI (`.github/workflows/android.yml`) builds every push that touches `android/` and uploads the debug APK as an artifact.
 
 ## Toolchain
 
@@ -22,7 +22,7 @@ Needs JDK 17+ and Android SDK 37. CI (`.github/workflows/android.yml`) builds ev
 | AGP | 9.4.1 | built-in Kotlin: **don't** add `org.jetbrains.kotlin.android` |
 | Kotlin / Compose compiler plugin | 2.4.21 | the plugin version must equal the Kotlin version |
 | Compose BOM | 2026.11.01 | |
-| compileSdk / targetSdk / minSdk | 37 / 36 / 26 | current AndroidX needs compileSdk 37 |
+| compileSdk / targetSdk / minSdk | 37.2 / 36 / 26 | current AndroidX needs compileSdk 37.1+ |
 
 All versions live in `gradle/libs.versions.toml`.
 
