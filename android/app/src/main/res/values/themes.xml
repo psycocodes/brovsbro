@@ -1,0 +1,4 @@
+<resources>
+    <!-- Window theme only. All in-app styling is Compose (ui/theme). -->
+    <style name="Theme.BroVsBro" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
