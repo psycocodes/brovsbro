@@ -6,6 +6,8 @@ Nobody owns the web client yet. Read [`docs/research/web-end.md`](../research/we
 
 The web app **links out** to each game (new tab) instead of embedding it. When the player finishes, they tap the game's Share button and then **"Paste result"** in Bro vs Bro. Installed-PWA users on Android Chrome can share straight into the app via `share_target`. The text goes to the same `POST /results` endpoint Android uses, and the backend parses and scores it.
 
+**iOS:** there is no native iOS app in v1, so this web client is the iPhone path. iOS Safari doesn't support PWA `share_target`, so "Paste result" is the primary capture method on iPhone. Design and test it mobile-Safari-first.
+
 ## Proposed stack
 
 Next.js (App Router) + TypeScript, deployed on Vercel, installable as a PWA. API types generated from `backend/api/openapi.yaml`. Styling from `design/tokens/` as CSS variables.

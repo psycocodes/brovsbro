@@ -7,8 +7,9 @@ Status: **proposal**, 2026-12-10. The web workstream has no owner yet. Nothing h
 1. **Don't embed the games on web. Link out.** Open each game in a new tab. Even where a site allows iframes, the browser's same-origin policy stops our page from reading anything inside the frame. So embedding gains nothing for detecting a finished game, and it breaks on sites that block framing.
 2. **Proof of completion = the game's own share text, pasted back.** The player taps the game's Share button, comes back to our tab, and taps **"Paste result"**. Android gets the same text automatically through the WebView hook. Both send it to the same backend endpoint, which parses and scores it. One pipeline, two capture methods.
 3. **Make the web app an installable PWA with a share target.** On Android Chrome the installed PWA appears in the system share sheet. A player in Chrome can then tap Share in Wordle → *Bro vs Bro*, with no copy-paste. Safari/iOS doesn't support this, so the paste flow stays as the fallback.
-4. **Stack: Next.js + TypeScript, deployed on Vercel.** Typed API client generated from Kai's OpenAPI spec. The reason for Next.js over a plain SPA is server-rendered link previews for invite links (see below).
-5. **Later, optional:** a browser extension for desktop that auto-captures like the Android hook does.
+4. **The web client is the iOS path.** There is no native iOS app in v1 (decided 2026-12-10). iOS Safari doesn't support PWA `share_target`, so on iPhone the **"Paste result"** flow is the *primary* capture method, not a fallback. Make it prominent and fast on mobile Safari.
+5. **Stack: Next.js + TypeScript, deployed on Vercel.** Typed API client generated from Kai's OpenAPI spec. The reason for Next.js over a plain SPA is server-rendered link previews for invite links (see below).
+6. **Later, optional:** a browser extension for desktop that auto-captures like the Android hook does.
 
 ## Why not embed (iframe)?
 
@@ -29,7 +30,7 @@ Android is different: the native app owns the WebView, so it can inject a script
 | Android app | In-app WebView | Injected JS hooks `navigator.share` + clipboard → JS bridge | Automatic |
 | Android app (fallback) | Custom Tab / browser (needed for Google-login sites) | Register the app as an Android share target (`ACTION_SEND text/plain`); player shares the result to Bro vs Bro | One tap |
 | Web PWA on Android Chrome | New tab | PWA `share_target`: the player shares straight to the installed PWA | One tap |
-| Web on desktop / iOS Safari | New tab | "Paste result" button (`navigator.clipboard.readText()` on click) + a text box fallback | Two taps |
+| Web on iPhone (primary iOS path) / desktop | New tab | "Paste result" button (`navigator.clipboard.readText()` on click) + a text box fallback. On iPhone this is the main method. | Two taps |
 | Any | — | "I'm done" button for games with no share output (e.g. login-gated games with no share output) | Honour system |
 
 ### Clipboard reading: what to expect
