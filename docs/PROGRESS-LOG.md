@@ -33,6 +33,7 @@ Shared log for everyone working on Bro vs Bro: humans **and** their agents. Read
 - Minemillion is **Minellion** (minellion.io). Krillion's official site is krillion.io.
 - Poople and neal.fun games are separate entries. neal.fun is not in `FakeGameRepository` until we know which games.
 - Cut the Shape is kept but unidentified.
+- Web stack decided: Vite + React + TypeScript PWA (`vite-plugin-pwa`), not Next.js; invite previews via a backend-served `/join/:code` page with `og:` tags.
 **Needs:**
 - @Mohikshit — what is Cut the Shape (site/game)?
 - @all — which neal.fun games, if any?
