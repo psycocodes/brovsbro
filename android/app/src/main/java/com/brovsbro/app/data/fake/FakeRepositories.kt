@@ -28,15 +28,16 @@ class FakeGameRepository : GameRepository {
         Game("nyt-crossword", "NYT Crossword", "https://www.nytimes.com/crosswords", true, SHARE_TEXT),
         Game("globle", "Globle", "https://globle-game.com", false, SHARE_TEXT),
         Game("worldle", "Worldle", "https://worldle.teuteuf.fr", false, SHARE_TEXT),
+        // VERIFY: share format and reset time (site itself is confirmed).
         Game("krillion", "Krillion", "https://krillion.io", false, SHARE_TEXT),
         // VERIFY: Noillirk has many clone sites; Wikipedia says it is now "Crowdict".
         Game("noillirk", "Noillirk", "https://crowdict.com", false, SHARE_TEXT),
-        // VERIFY: assumed to be Minellion (Minecraft Krillion).
-        Game("minemillion", "Minemillion", "https://minellion.io", false, SHARE_TEXT),
-        // VERIFY: assumed to be Cutle; several sites use that name.
+        Game("minellion", "Minellion", "https://minellion.io", false, SHARE_TEXT),
+        // VERIFY: unknown which game/site (asked Mohikshit); cutle.net is only a guess.
         Game("cut-the-shape", "Cut the Shape", "https://cutle.net", false, SHARE_TEXT),
-        // VERIFY: Poople has several domains; spec also says "neal.fun games".
+        // VERIFY: Poople has several domains.
         Game("poople", "Poople", "https://poople.io", false, SHARE_TEXT),
+        // neal.fun games: pending which games.
         Game("minute-cryptic", "Minute Cryptic", "https://www.minutecryptic.com", false, SHARE_TEXT),
     )
 
