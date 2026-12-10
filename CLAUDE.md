@@ -5,7 +5,24 @@ Local + global leaderboard for daily games. Friend groups play the same daily ga
 ## v1 scope
 
 - Browser games only; mobile version included in v1.
-- Stack is not decided yet. Do not scaffold code until each workstream owner confirms their part.
+- Do not scaffold code for a workstream until its owner confirms the stack (see Decisions).
+
+## Decisions
+
+| Area | Decision | Status |
+|---|---|---|
+| Repo layout | Monorepo: `android/`, `backend/`, `web/`, `design/`, `docs/` | Decided 2026-12-10 |
+| Android | Kotlin + Jetpack Compose, single activity; scaffolded in `android/` | Decided 2026-12-10 (Letsbecool) |
+| Backend | Stack TBD | Waiting on Kai |
+| Web | Proposal: Next.js + TypeScript PWA, games linked out (not embedded) | Proposal; see `docs/research/web-end.md`; needs an owner |
+| Completion detection | Proposal: game share text is the proof; clients capture it, backend parses/scores per game | Proposal; Kai to confirm (`docs/handouts/backend.md`) |
+
+## Where things are
+
+- `docs/PROGRESS-LOG.md`: shared session log (humans + agents)
+- `docs/games.md`: per-game URLs, account needs, share formats, open questions
+- `docs/research/`: investigations; `docs/handouts/`: per-workstream briefs
+- `android/README.md`: Android toolchain, code map, conventions
 
 ## Features
 
@@ -22,7 +39,9 @@ Local + global leaderboard for daily games. Friend groups play the same daily ga
 
 Krillion, Minemillion, Noillirk, Geoguessr, Cut the Shape, Wordle, Crossword, Connections, Poople (neal.fun games), Globle, Minute Cryptic, Worldle.
 
-Open question for Backend: how "done playing" is detected per game (many are third-party), since chat unlock and scoring depend on it.
+Details and open naming questions (which Crossword, Minemillion = Minellion?, Cut the Shape = Cutle?, neal.fun): `docs/games.md`.
+
+Open question for Backend: how "done playing" is detected per game (many are third-party), since chat unlock and scoring depend on it. A proposal is in `docs/handouts/backend.md`.
 
 ## Workstreams
 
@@ -31,6 +50,7 @@ Open question for Backend: how "done playing" is detected per game (many are thi
 | UI/UX and Animations | Mohikshit | Design system, screens, motion, mobile-first layouts, leaderboard/streak/chat visuals |
 | Android dev | Letsbecool | Android app for v1: game embedding, group/leaderboard screens, chat, notifications |
 | Backend and Auth | Kai | Email auth, users, groups, clans, scoring and streak engine, leaderboards, chat service, game-completion detection |
+| Web client | _unassigned_ | Browser version; see `docs/handouts/web.md` |
 
 ### Boundaries
 
