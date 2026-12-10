@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder mark: two facing chevrons ("bro vs bro"). Replace with design asset. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFC83D"
+        android:pathData="M34,38 L50,54 L34,70 L40,70 L56,54 L40,38 Z" />
+    <path
+        android:fillColor="#FF5EE0C1"
+        android:pathData="M74,38 L58,54 L74,70 L68,70 L52,54 L68,38 Z" />
+</vector>
