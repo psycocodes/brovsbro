@@ -5,7 +5,8 @@ plugins {
 
 android {
     namespace = "com.brovsbro.app"
-    compileSdk = 36
+    // Current AndroidX (navigation 2.10, material3 1.5) requires compiling against API 37.
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.brovsbro.app"
