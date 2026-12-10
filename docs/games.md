@@ -15,19 +15,18 @@ Columns:
 | NYT Crossword | nytimes.com/crosswords | **Yes** (NYT Games subscription) | Time-based | Varies | Full daily crossword. **VERIFY exact daily URL.** Needs a login, so open in a Custom Tab on Android (Google Sign-In is blocked in WebViews). |
 | Globle | globle-game.com | No | Yes (copies daily result + stats) | Local midnight | |
 | Worldle | worldle.teuteuf.fr | No | Yes (emoji grid) | Local midnight | Has its own Android/iOS apps too. |
-| Krillion | krillion.io | No | **VERIFY** | **VERIFY** | Daily trivia launched July 2026, 7 prompts; rarer answers score more. Many clone sites exist, so use the official domain. |
+| Krillion | krillion.io | No | **VERIFY** | **VERIFY** | Daily trivia launched July 2026, 7 prompts; rarer answers score more. Official site is krillion.io. |
 | Noillirk | crowdict.com (?) | No | **VERIFY** | **VERIFY** | "Krillion backwards": common answers score more. Wikipedia says it is now **Crowdict**; several unofficial "Noillirk" sites exist. |
-| Minemillion | minellion.io (?) | No | **VERIFY** | UTC (per a fan site) | **VERIFY name.** Probably *Minellion*, the Minecraft take on Krillion. |
-| Cut the Shape | cutle.net (?) | No | Score shown (50/50 split) | 00:00 UTC (per one listing) | **VERIFY which site.** Probably *Cutle*; several sites use the name. |
-| Poople | poople.io (?) | No | Yes (spoiler-free grid) | 08:00 UTC (per one write-up) | Daily word ladder ending in POOP. **VERIFY domain.** The spec says "Poople (neal.fun games)", but Poople is not a neal.fun game. Did we mean neal.fun games as a separate entry? |
+| Minellion | minellion.io | No | **VERIFY** | UTC (per a fan site) | The Minecraft take on Krillion. |
+| Cut the Shape | cutle.net (?) | No | Score shown (50/50 split) | 00:00 UTC (per one listing) | **Unknown which game/site; cutle.net is only a guess.** Several sites use the name. |
+| Poople | poople.io (?) | No | Yes (spoiler-free grid) | 08:00 UTC (per one write-up) | Daily word ladder ending in POOP. **VERIFY domain.** |
+| neal.fun games | neal.fun | No | Mostly no | n/a | Which specific games, and how completion is detected, is open: most neal.fun games aren't daily or shareable. Open question for the group. |
 | Minute Cryptic | minutecryptic.com | No | **VERIFY** | Midnight | One cryptic clue a day, with hints. |
 
 ## Open questions for the group
 
-2. "Poople (neal.fun games)": is neal.fun meant to be a separate entry? Which neal.fun games (most aren't daily)?
-3. Minemillion = Minellion?
-4. Cut the Shape = Cutle? Which domain?
-5. Krillion family: confirm official domains so we don't link to clone sites.
+1. @Mohikshit: which game/site is Cut the Shape?
+2. neal.fun games: which specific games, if any, and how do we detect completion (most aren't daily or shareable)?
 
 ## Deferred
 
