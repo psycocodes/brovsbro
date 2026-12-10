@@ -65,3 +65,4 @@ Open question for Backend: how "done playing" is detected per game (many are thi
 - Keep changes inside your workstream's area unless coordinated with the owner.
 - Update this file when a decision (stack, API shape, scoring rule) is made.
 - Small, focused commits; do not commit secrets.
+- **Merge PRs with "Rebase and merge" only.** Never use a normal merge commit (or squash). Keep `main` linear: rebase your branch onto `main` before merging (`git fetch origin && git rebase origin/main`); don't merge `main` into your branch.
