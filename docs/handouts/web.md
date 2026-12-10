@@ -8,16 +8,16 @@ The web app **links out** to each game (new tab) instead of embedding it. When t
 
 **iOS:** there is no native iOS app in v1, so this web client is the iPhone path. iOS Safari doesn't support PWA `share_target`, so "Paste result" is the primary capture method on iPhone. Design and test it mobile-Safari-first.
 
-## Proposed stack
+## Stack
 
-Next.js (App Router) + TypeScript, deployed on Vercel, installable as a PWA. API types generated from `backend/api/openapi.yaml`. Styling from `design/tokens/` as CSS variables.
+Vite + React + TypeScript (decided 2026-12-10), installable as a PWA via `vite-plugin-pwa`; static hosting. API types generated from `backend/api/openapi.yaml`. Styling from `design/tokens/` as CSS variables.
 
 ## Milestones
 
-1. **Skeleton:** `web/` Next.js app, sign-in, Today list (links out), Paste result → `POST /results`, chat-unlocked state.
+1. **Skeleton:** `web/` Vite + React + TS app, sign-in, Today list (links out), Paste result → `POST /results`, chat-unlocked state.
 2. **PWA:** manifest, service worker, `share_target` → `/share` route; "Add to Home screen" nudge on Android.
 3. **Social:** groups (create/join via invite link), leaderboards, chat (realtime transport per Kai).
-4. **Invite previews:** server-rendered `og:` tags on `/join/<code>`.
+4. **Invite previews:** the backend serves `GET /join/:code` as a minimal HTML page with `og:` tags that redirects into the app (backend work, see `backend.md`).
 
 ## Dependencies
 

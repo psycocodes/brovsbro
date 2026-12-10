@@ -15,7 +15,7 @@ Local + global leaderboard for daily games. Friend groups play the same daily ga
 | Repo layout | Monorepo: `android/`, `backend/`, `web/`, `design/`, `docs/` | Decided 2026-12-10 |
 | Android | Kotlin + Jetpack Compose, single activity; scaffolded in `android/` | Decided 2026-12-10 (Letsbecool) |
 | Backend | Stack TBD | Waiting on Kai |
-| Web | Proposal: Next.js + TypeScript PWA, games linked out (not embedded) | Proposal; see `docs/research/web-end.md`; needs an owner |
+| Web | Vite + React + TypeScript PWA, games linked out (not embedded) | Decided 2026-12-10 (stack); still needs an owner; see `docs/research/web-end.md` |
 | Completion detection | Proposal: game share text is the proof; clients capture it, backend parses/scores per game | Proposal; Kai to confirm (`docs/handouts/backend.md`) |
 
 ## Where things are

@@ -64,6 +64,7 @@ Matching client code: `android/app/src/main/java/com/brovsbro/app/data/` (models
 - [ ] Group bonus definition: what counts as "most of a group plays at once" (same day? within N hours?).
 - [ ] Auth method: magic link vs 6-digit OTP. OTP is smoother on mobile, because no app switch is needed.
 - [ ] Cheat tolerance: friend-group trust is probably fine for v1; reject wrong puzzle ids and duplicates.
+- [ ] Invite previews: serve `GET /join/:code` as a minimal HTML page with `og:` tags (for link previews in WhatsApp etc.) that redirects into the web app / Android app. The web client is a static Vite app, so previews come from the backend.
 
 ## 4. Things Android will send you
 
