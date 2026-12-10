@@ -44,10 +44,9 @@ fun LeaderboardScreen() {
                 items(entries, key = { it.rank }) { entry ->
                     ListItem(
                         leadingContent = { Text("#${entry.rank}") },
-                        headlineContent = { Text(entry.displayName) },
                         supportingContent = { Text("${entry.streakDays}-day streak") },
                         trailingContent = { Text("${entry.points} pts") },
-                    )
+                    ) { Text(entry.displayName) }
                     HorizontalDivider()
                 }
             }

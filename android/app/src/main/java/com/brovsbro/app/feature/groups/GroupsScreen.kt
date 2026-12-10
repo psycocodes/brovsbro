@@ -26,10 +26,9 @@ fun GroupsScreen() {
             item { PlaceholderNote("create/join group, member list, group leaderboard") }
             items(groups, key = { it.id }) { group ->
                 ListItem(
-                    headlineContent = { Text(group.name) },
                     supportingContent = { Text("${group.memberCount} members · ${group.gameIds.size} games") },
                     trailingContent = { if (group.isClan) Text("Clan") },
-                )
+                ) { Text(group.name) }
                 HorizontalDivider()
             }
         }

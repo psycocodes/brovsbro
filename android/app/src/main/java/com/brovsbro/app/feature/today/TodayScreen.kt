@@ -61,7 +61,6 @@ fun TodayScreen(onOpenGame: (String) -> Unit, onOpenChat: (String) -> Unit) {
             item { PlaceholderNote("game list should come from the group's chosen games") }
             items(items, key = { it.game.id }) { item ->
                 ListItem(
-                    headlineContent = { Text(item.game.name) },
                     supportingContent = {
                         Text(if (item.game.requiresAccount) "Needs an account on the game's site" else "Daily")
                     },
@@ -75,7 +74,7 @@ fun TodayScreen(onOpenGame: (String) -> Unit, onOpenChat: (String) -> Unit) {
                         if (item.done) TextButton(onClick = { onOpenChat(item.game.id) }) { Text("Chat") }
                     },
                     modifier = Modifier.clickable { onOpenGame(item.game.id) },
-                )
+                ) { Text(item.game.name) }
                 HorizontalDivider()
             }
         }
