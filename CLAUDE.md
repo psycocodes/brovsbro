@@ -38,7 +38,7 @@ Local + global leaderboard for daily games. Friend groups play the same daily ga
 
 ## Games (v1 pool)
 
-Krillion, Minemillion, Noillirk, Cut the Shape, Wordle, Crossword, Connections, Poople (neal.fun games), Globle, Minute Cryptic, Worldle.
+Krillion, Minemillion, Noillirk, Cut the Shape, Wordle, NYT Mini, NYT Crossword, Connections, Poople (neal.fun games), Globle, Minute Cryptic, Worldle.
 
 Details and open naming questions (which Crossword, Minemillion = Minellion?, Cut the Shape = Cutle?, neal.fun): `docs/games.md`.
 

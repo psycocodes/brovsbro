@@ -22,8 +22,10 @@ class FakeGameRepository : GameRepository {
     private val catalog = listOf(
         Game("wordle", "Wordle", "https://www.nytimes.com/games/wordle/index.html", false, SHARE_TEXT),
         Game("connections", "Connections", "https://www.nytimes.com/games/connections", false, SHARE_TEXT),
-        // VERIFY: which crossword (NYT Mini is free; the full NYT Crossword is paywalled).
-        Game("crossword", "Crossword", "https://www.nytimes.com/crosswords/game/mini", false, SHARE_TEXT),
+        Game("nyt-mini", "NYT Mini", "https://www.nytimes.com/crosswords/game/mini", false, SHARE_TEXT),
+        // Needs an NYT Games subscription.
+        // VERIFY: exact daily URL
+        Game("nyt-crossword", "NYT Crossword", "https://www.nytimes.com/crosswords", true, SHARE_TEXT),
         Game("globle", "Globle", "https://globle-game.com", false, SHARE_TEXT),
         Game("worldle", "Worldle", "https://worldle.teuteuf.fr", false, SHARE_TEXT),
         Game("krillion", "Krillion", "https://krillion.io", false, SHARE_TEXT),
