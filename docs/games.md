@@ -20,7 +20,6 @@ Columns:
 | Cut the Shape | cutle.net (?) | No | Score shown (50/50 split) | 00:00 UTC (per one listing) | **VERIFY which site.** Probably *Cutle*; several sites use the name. |
 | Poople | poople.io (?) | No | Yes (spoiler-free grid) | 08:00 UTC (per one write-up) | Daily word ladder ending in POOP. **VERIFY domain.** The spec says "Poople (neal.fun games)", but Poople is not a neal.fun game. Did we mean neal.fun games as a separate entry? |
 | Minute Cryptic | minutecryptic.com | No | **VERIFY** | Midnight | One cryptic clue a day, with hints. |
-| GeoGuessr | geoguessr.com | **Yes** | Score on the results page | Daily | Free daily challenge (5 locations) **requires a GeoGuessr account**. Google Sign-In won't work inside the Android WebView. Use a Custom Tab or email login. Completion signal is `MANUAL` until verified. |
 
 ## Open questions for the group
 
@@ -29,6 +28,12 @@ Columns:
 3. Minemillion = Minellion?
 4. Cut the Shape = Cutle? Which domain?
 5. Krillion family: confirm official domains so we don't link to clone sites.
+
+## Deferred
+
+Not in v1. Kept here so the research isn't lost.
+
+- **GeoGuessr** (geoguessr.com): skipped for v1 by the project owner. The free daily challenge (5 locations) **requires a GeoGuessr account**. Google Sign-In won't work inside the Android WebView; use a Custom Tab or email login. Completion signal would be `MANUAL` until verified. Score is on the results page.
 
 ## How the catalog is used
 

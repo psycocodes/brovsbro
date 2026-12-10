@@ -1,7 +1,6 @@
 package com.brovsbro.app.data.fake
 
 import com.brovsbro.app.data.model.CapturedResult
-import com.brovsbro.app.data.model.CompletionSignal.MANUAL
 import com.brovsbro.app.data.model.CompletionSignal.SHARE_TEXT
 import com.brovsbro.app.data.model.Game
 import com.brovsbro.app.data.model.GroupSummary
@@ -37,8 +36,6 @@ class FakeGameRepository : GameRepository {
         // VERIFY: Poople has several domains; spec also says "neal.fun games".
         Game("poople", "Poople", "https://poople.io", false, SHARE_TEXT),
         Game("minute-cryptic", "Minute Cryptic", "https://www.minutecryptic.com", false, SHARE_TEXT),
-        // Free daily challenge needs a GeoGuessr account.
-        Game("geoguessr", "GeoGuessr", "https://www.geoguessr.com", true, MANUAL),
     )
 
     override suspend fun games(): List<Game> = catalog

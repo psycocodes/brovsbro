@@ -59,6 +59,6 @@ ui/                    theme (PLACEHOLDER until design tokens), navigation, shar
 ## Next up
 
 - [ ] Real API client once `backend/api/openapi.yaml` exists (replace fakes one by one).
-- [ ] Register as an Android share target (`ACTION_SEND text/plain`) for games opened in a Custom Tab (e.g. GeoGuessr, since Google login is blocked in WebViews).
+- [ ] Register as an Android share target (`ACTION_SEND text/plain`) for games opened in a Custom Tab (e.g. login-gated games like GeoGuessr if it returns, since Google login is blocked in WebViews).
 - [ ] Replace the placeholder theme with tokens from `design/tokens/`.
 - [ ] Notifications (FCM) for "your group is 4/6 done".
