@@ -1,0 +1,37 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+*.iml
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+keystore.properties
+google-services.json
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.kotlin/
+android/.cxx/
+android/app/release/
+
+# Node (web, if JS-based)
+node_modules/
+.next/
+dist/
+coverage/
+
+# Python (backend, if Python-based)
+__pycache__/
+*.pyc
+.venv/
