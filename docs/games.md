@@ -11,7 +11,8 @@ Columns:
 |---|---|---|---|---|---|
 | Wordle | nytimes.com/games/wordle | No | Yes (emoji grid, `Wordle N X/6`) | Local midnight | Share copies to clipboard on most browsers. |
 | Connections | nytimes.com/games/connections | No | Yes (emoji grid) | Local midnight | |
-| Crossword | nytimes.com/crosswords/game/mini | Mini: no | Time-based | Varies | **VERIFY which crossword.** The NYT Mini is free; the full NYT Crossword needs a subscription. |
+| NYT Mini | nytimes.com/crosswords/game/mini | No (free) | Time-based | Varies | |
+| NYT Crossword | nytimes.com/crosswords | **Yes** (NYT Games subscription) | Time-based | Varies | Full daily crossword. **VERIFY exact daily URL.** Needs a login, so open in a Custom Tab on Android (Google Sign-In is blocked in WebViews). |
 | Globle | globle-game.com | No | Yes (copies daily result + stats) | Local midnight | |
 | Worldle | worldle.teuteuf.fr | No | Yes (emoji grid) | Local midnight | Has its own Android/iOS apps too. |
 | Krillion | krillion.io | No | **VERIFY** | **VERIFY** | Daily trivia launched July 2026, 7 prompts; rarer answers score more. Many clone sites exist, so use the official domain. |
@@ -23,7 +24,6 @@ Columns:
 
 ## Open questions for the group
 
-1. Crossword: NYT Mini, full NYT Crossword (paid), or something else?
 2. "Poople (neal.fun games)": is neal.fun meant to be a separate entry? Which neal.fun games (most aren't daily)?
 3. Minemillion = Minellion?
 4. Cut the Shape = Cutle? Which domain?
