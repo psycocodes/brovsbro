@@ -32,4 +32,4 @@ Shared log for everyone working on Bro vs Bro: humans **and** their agents. Read
 - @Mohikshit — read `docs/handouts/uiux.md`; design tokens + specs for the six placeholder screens.
 - @all — the web client has no owner yet; see `docs/research/web-end.md`. Also confirm the game list ambiguities in `docs/games.md`.
 **Next:** Wire Android to the real API once the contract exists; swap placeholder theme for design tokens.
-**Links:** branch `setup/project-scaffold`
+**Links:** PR #1 (branch `setup/project-scaffold`)
