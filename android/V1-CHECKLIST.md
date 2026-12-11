@@ -66,18 +66,19 @@ Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite 
 
 ### Backend
 - [x] Scaffold, `backend/api/openapi.yaml` (full contract), DB schema, OTP auth, `/me`, `/games`, groups (31 tests)
-- [~] Results: accept `source` values `WEB_SHARE | CLIPBOARD | MANUAL | PASTE | SHARE_INTENT` (Android sends all five)
-- [~] Results: per-game share-text parsers, today's-puzzle validation, idempotency, scoring with config weights
-- [~] Streaks, group bonus (rule is configurable; **@Kai** to define "most of a group plays at once"), per-game `resetRule`
-- [~] Leaderboards: players / clans / group × day / week / all
+- [x] Results: accept `source` values `WEB_SHARE | CLIPBOARD | MANUAL | PASTE | SHARE_INTENT` (Android sends all five)
+- [x] Results: per-game share-text parsers, today's-puzzle validation, idempotency, scoring with config weights (formats verified: Wordle, Connections; others best-guess or generic)
+- [x] Streaks, group bonus (rule is configurable; **@Kai** to define "most of a group plays at once"), per-game `resetRule`
+- [x] Leaderboards: players / clans / group × day / week / all
 - [x] Chat: REST history + WebSocket, unlock only after an accepted result; `POST /devices` (no sending yet) (66 tests)
 - [x] `/join/:code` invite page with `og:` tags
+- [ ] **@Kai** review the 11 open questions in `backend/README.md` (unparseable unlocks chat, group bonus rule, clan aggregate, NYT reset time, …)
 - [ ] **BLOCKED(owner)** Real email provider for OTP (needs an account + API key)
 - [ ] **BLOCKED(owner)** Hosting + managed Postgres (Railway / Render?)
 - [ ] **BLOCKED(owner)** Push: Firebase project for FCM; `POST /devices` + sends
 
-- [ ] Contract asks from Android: `me`/`isMine` on the clan board; `GET /results/today` refresh on WS `chat_unlocked`
-- [ ] Wire chat unlock to the results game-day logic + push `chat_unlocked` on accept (results agent, after rebase)
+- [~] Contract asks from Android: `me`/`isMine` on the clan board (backend); refresh `GET /results/today` on WS `chat_unlocked` (Android)
+- [x] Wire chat unlock to the results game-day logic + push `chat_unlocked` on accept (150 backend tests)
 
 ### Android integration (unblocked once the spec lands)
 - [~] HTTP client (Retrofit or Ktor + kotlinx.serialization) generated or hand-written from `openapi.yaml`; bearer token; base URL per build type
