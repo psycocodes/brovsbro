@@ -13,6 +13,7 @@ import com.brovsbro.app.data.repository.LeaderboardRepository
 import com.brovsbro.app.data.repository.ResultRepository
 import com.brovsbro.app.data.session.DataStoreSessionStore
 import com.brovsbro.app.data.session.SessionStore
+import com.brovsbro.app.feature.submit.IncomingResultInbox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,4 +32,7 @@ class AppContainer(context: Context) {
     val groupRepository: GroupRepository = FakeGroupRepository()
     val leaderboardRepository: LeaderboardRepository = FakeLeaderboardRepository()
     val resultRepository: ResultRepository = FakeResultRepository()
+
+    /** Share-target text from MainActivity waiting for the nav host to open the submit screen. */
+    val incomingResults = IncomingResultInbox()
 }

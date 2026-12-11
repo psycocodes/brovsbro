@@ -7,7 +7,7 @@ package com.brovsbro.app.game
  */
 class ResultDeduper(
     private val windowMillis: Long = 3_000,
-    private val maxLength: Int = 4_000,
+    private val maxLength: Int = ResultText.MAX_LENGTH,
 ) {
     private var lastText: String? = null
     private var lastAt: Long = Long.MIN_VALUE
