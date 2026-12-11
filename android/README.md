@@ -52,6 +52,14 @@ feature/               one package per screen: auth, profile, today, game, chat,
 ui/                    theme (PLACEHOLDER until design tokens), navigation, shared components
 ```
 
+## Groups and Today
+
+- `data/model/GroupModels.kt`: `GroupDetail`, `GroupMember`, `GroupTodayProgress`, `GroupException`, invite-code helpers. `GroupSummary` stays in `Models.kt`.
+- `data/fake/FakeGroupRepository.kt`: mutable in-memory groups. Seed invite codes: `H4B7KQ` (Hostel 4B, joined, clan), `LAB2XZ` (Lab partners, I created it), `OWL9PN` (Night Owls, not joined: try "Join with code"). Today progress for me follows `ResultRepository.completedToday`.
+- `feature/groups/`: list, create, join, detail (one ViewModel each; `GroupError` maps `GroupException`). Routes: `group-create`, `group-join`, `group/{groupId}`.
+- `feature/today/TodayViewModel.kt`: union of my groups' games (full catalog if none) + best group progress per game + streak. The client only displays counts ("4/6 done"); the group bonus rule lives on the backend.
+- Screens refresh on resume (`LifecycleResumeEffect`), so changes made on other screens show up.
+
 ## Auth and session
 
 `AuthRepository.session` drives navigation: `BroVsBroNavHost` shows a blank frame until `sessionRestored` (the DataStore read finished), starts on Today if signed in and Sign-in otherwise, and reacts to later changes (sign-in lands on Today; sign-out clears the whole back stack to Sign-in). Screens never navigate on auth success/failure themselves.
