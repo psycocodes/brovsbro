@@ -77,6 +77,8 @@ data class GroupMemberDto(
     val displayName: String,
     val isCreator: Boolean,
     val joinedAt: String,
+    /** How many of the group's games this member finished today. */
+    val doneToday: Int,
 )
 
 /** `Group`: [GroupSummaryDto] plus the members-only fields. */

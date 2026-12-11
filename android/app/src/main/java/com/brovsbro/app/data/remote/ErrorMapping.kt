@@ -32,13 +32,16 @@ fun ApiException.toAuthException(op: AuthOp): AuthException = when (this) {
 }
 
 /** What the failing group call was doing; 404 means "bad invite code" only for join. */
-enum class GroupOp { LIST, CREATE, JOIN, DETAIL, UPDATE, TODAY }
+enum class GroupOp { LIST, CREATE, JOIN, DETAIL, UPDATE, TODAY, LEAVE }
 
 fun ApiException.toGroupException(op: GroupOp): GroupException = when (this) {
     is ApiException.Io -> GroupException.Network()
     is ApiException.Http -> when {
         status == 404 && op == GroupOp.JOIN -> GroupException.InvalidInviteCode()
+        // Leave: 404 = no such group or not a member.
         status == 404 -> GroupException.NotFound()
+        // Leave: the creator cannot leave their own group.
+        (status == 403 || status == 409) && op == GroupOp.LEAVE -> GroupException.CreatorCannotLeave()
         status == 403 -> GroupException.NotCreator()
         status == 400 -> when (op) {
             GroupOp.JOIN -> GroupException.InvalidInviteCode()

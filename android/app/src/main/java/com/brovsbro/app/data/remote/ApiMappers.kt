@@ -66,8 +66,7 @@ fun GroupDto.toDomain(myUserId: String?) = GroupDetail(
         GroupMember(
             userId = it.userId,
             displayName = it.displayName,
-            // The contract has no per-member progress; the UI hides it for null.
-            doneToday = null,
+            doneToday = it.doneToday,
             isCreator = it.isCreator,
             isMe = it.userId == myUserId,
         )

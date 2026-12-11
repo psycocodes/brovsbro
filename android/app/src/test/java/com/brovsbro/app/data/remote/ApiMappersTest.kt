@@ -66,8 +66,8 @@ class ApiMappersTest {
     fun `group detail marks me and the creator`() {
         val json = """{"id":"$g","name":"Hostel","memberCount":2,"gameIds":["wordle","globle"],"isClan":true,
             "inviteCode":"K7M2QX9A","createdBy":"$me","createdAt":"2026-12-01T00:00:00Z",
-            "members":[{"userId":"$me","displayName":"aarav","isCreator":true,"joinedAt":"2026-12-01T00:00:00Z"},
-                       {"userId":"u2","displayName":"mira","isCreator":false,"joinedAt":"2026-12-02T00:00:00Z"}]}"""
+            "members":[{"userId":"$me","displayName":"aarav","isCreator":true,"joinedAt":"2026-12-01T00:00:00Z","doneToday":2},
+                       {"userId":"u2","displayName":"mira","isCreator":false,"joinedAt":"2026-12-02T00:00:00Z","doneToday":0}]}"""
         val dto = decode<GroupDto>(json)
 
         val asCreator = dto.toDomain(me)
@@ -76,7 +76,7 @@ class ApiMappersTest {
         assertEquals(listOf(true, false), asCreator.members.map { it.isCreator })
         assertEquals("K7M2QX9A", asCreator.inviteCode)
         assertTrue(asCreator.isClan)
-        assertTrue(asCreator.members.all { it.doneToday == null })
+        assertEquals(listOf<Int?>(2, 0), asCreator.members.map { it.doneToday })
 
         val asMember = dto.toDomain("u2")
         assertFalse(asMember.createdByMe)
