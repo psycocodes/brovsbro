@@ -121,8 +121,8 @@ fun GroupDetailScreen(groupId: String, onBack: () -> Unit) {
                 item { SectionTitle("Members (${detail.members.size})") }
                 items(detail.members, key = { "member-${it.userId}" }) { m ->
                     ListItem(
-                        supportingContent = {
-                            Text("${m.doneToday}/${detail.gameIds.size} games today")
+                        supportingContent = m.doneToday?.let { done ->
+                            { Text("$done/${detail.gameIds.size} games today") }
                         },
                         trailingContent = { if (m.isCreator) Text("Creator") },
                     ) { Text(if (m.isMe) "${m.displayName} (you)" else m.displayName) }

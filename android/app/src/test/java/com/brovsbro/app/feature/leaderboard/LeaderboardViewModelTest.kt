@@ -71,12 +71,13 @@ class LeaderboardViewModelTest {
         override suspend fun clans(period: Period, limit: Int, offset: Int): ClanLeaderboard {
             calls += "clans:${period.apiValue}"
             failIfAsked()
-            return ClanLeaderboard(
-                period,
-                listOf("other", "g2", "g1").mapIndexed { i, id ->
-                    ClanLeaderboardEntry(i + 1, id, "clan-$id", memberCount = 5, points = 100 - i, streakDays = 3)
-                },
-            )
+            val entries = listOf("other", "g2", "g1").mapIndexed { i, id ->
+                ClanLeaderboardEntry(
+                    i + 1, id, "clan-$id", memberCount = 5, points = 100 - i, streakDays = 3,
+                    isMine = id != "other",
+                )
+            }
+            return ClanLeaderboard(period, entries, me = entries.firstOrNull { it.isMine })
         }
 
         override suspend fun groupBoard(groupId: String, period: Period): PlayerLeaderboard {
@@ -212,7 +213,7 @@ class LeaderboardViewModelTest {
         advanceUntilIdle()
 
         val rows = vm.state.value.rows
-        // I am in g1 and g2 (not in "other").
+        // The backend flags the clans I am in (g1 and g2, not "other") and sends my best one as `me`.
         assertEquals(listOf(false, true, true), rows.map { it.isMine })
         assertEquals("c-g2", vm.state.value.pinned?.key)
     }

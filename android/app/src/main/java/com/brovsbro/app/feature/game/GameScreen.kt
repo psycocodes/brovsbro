@@ -42,6 +42,7 @@ import com.brovsbro.app.data.repository.ResultRepository
 import com.brovsbro.app.game.GameWebView
 import com.brovsbro.app.ui.appContainer
 import com.brovsbro.app.ui.components.ScreenScaffold
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -67,7 +68,15 @@ class GameViewModel(
     }
 
     fun onResultCaptured(result: CapturedResult) {
-        viewModelScope.launch { results.submit(result) }
+        viewModelScope.launch {
+            // Fire and forget: a rejected result must not crash the screen; `done` follows completedToday.
+            try {
+                results.submit(result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 
     /** Fallback for games with no share output (e.g. login-gated games, such as GeoGuessr if it returns). */

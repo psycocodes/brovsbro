@@ -64,6 +64,11 @@ class FakeLeaderboardRepository(
 
     override suspend fun clans(period: Period, limit: Int, offset: Int): ClanLeaderboard {
         simulate()
+        val mine = try {
+            groups?.myGroups()?.map { it.id }?.toSet().orEmpty()
+        } catch (e: GroupException) {
+            emptySet()
+        }
         val all = listOf(
             Triple("g1", "Hostel 4B", 6),
             Triple("clan-owls", "CSE Night Owls", 9),
@@ -77,9 +82,10 @@ class FakeLeaderboardRepository(
                 memberCount = members,
                 points = (5500 - index * 380) * scale(period) / 30,
                 streakDays = 30 - index * 7,
+                isMine = id in mine,
             )
         }
-        return ClanLeaderboard(period, all.drop(offset).take(limit))
+        return ClanLeaderboard(period, all.drop(offset).take(limit), me = all.firstOrNull { it.isMine })
     }
 
     override suspend fun groupBoard(groupId: String, period: Period): PlayerLeaderboard {
@@ -91,7 +97,7 @@ class FakeLeaderboardRepository(
         } ?: return PlayerLeaderboard(period, emptyList(), me = null)
         val mine = myId()
         val entries = members
-            .map { it to (it.displayName.hashCode().and(0xFF) * 4 + it.doneToday * 10) * scale(period) }
+            .map { it to (it.displayName.hashCode().and(0xFF) * 4 + (it.doneToday ?: 0) * 10) * scale(period) }
             .sortedByDescending { (_, points) -> points }
             .mapIndexed { index, (member, points) ->
                 PlayerLeaderboardEntry(

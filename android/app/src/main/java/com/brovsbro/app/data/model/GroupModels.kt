@@ -9,8 +9,8 @@ package com.brovsbro.app.data.model
 data class GroupMember(
     val userId: String,
     val displayName: String,
-    /** How many of the group's games this member has finished today. */
-    val doneToday: Int,
+    /** Games of the group this member has finished today; null when the backend does not report it (the contract has no such field yet). */
+    val doneToday: Int?,
     val isCreator: Boolean,
     val isMe: Boolean,
 )
@@ -38,6 +38,8 @@ data class GroupTodayProgress(
     val done: Boolean,
     val membersDone: Int,
     val membersTotal: Int,
+    /** The backend's group-bonus rule is met for this game right now; the client only displays it. */
+    val bonusActive: Boolean = false,
 )
 
 /** Typed failures for group calls; real API repos map HTTP errors onto these. */
@@ -48,6 +50,9 @@ sealed class GroupException(message: String) : Exception(message) {
     class NotCreator : GroupException("Only the group creator can do that")
     class CreatorCannotLeave : GroupException("The creator cannot leave the group")
     class NotFound : GroupException("Group not found")
+    /** The contract has no endpoint for this yet (leaving a group). */
+    class Unsupported : GroupException("Not available yet")
+
     class Network : GroupException("Network error")
 }
 
