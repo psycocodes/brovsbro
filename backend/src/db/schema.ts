@@ -3,6 +3,7 @@ import {
   bigint,
   check,
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -123,7 +124,13 @@ export const groupGames = pgTable(
 
 // ---- Results ----------------------------------------------------------------------------------
 
-export const resultSource = pgEnum('result_source', ['WEB_SHARE', 'CLIPBOARD', 'MANUAL', 'PASTE']);
+export const resultSource = pgEnum('result_source', [
+  'WEB_SHARE',
+  'CLIPBOARD',
+  'MANUAL',
+  'PASTE',
+  'SHARE_INTENT',
+]);
 export const parseStatus = pgEnum('result_parse_status', ['PARSED', 'UNPARSEABLE', 'MANUAL']);
 
 /**
@@ -141,6 +148,12 @@ export const results = pgTable(
       .notNull()
       .references(() => games.id),
     puzzleKey: text('puzzle_key').notNull(),
+    /**
+     * The game-day (calendar date label under the game's reset rule) this result belongs to.
+     * Streaks, "today" and the group bonus all group by it. For numbered/dated puzzles it is the
+     * puzzle's own date; otherwise the player's game-day at submission.
+     */
+    gameDay: date('game_day', { mode: 'string' }).notNull(),
     source: resultSource('source').notNull(),
     parseStatus: parseStatus('parse_status').notNull(),
     /** Raw captured share text (<= 4000 chars), kept so parsers can be re-run. */
@@ -150,6 +163,8 @@ export const results = pgTable(
     submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull().defaultNow(),
     /** Parser output, shape is per game (guesses, time, percent, ...). */
     scoreDetail: jsonb('score_detail'),
+    /** 0..100 from the parser's curve (config/scoring.ts); points = this * game weight. */
+    normalizedScore: integer('normalized_score').notNull().default(0),
     /** Points awarded for the result itself (before streak/group bonuses). */
     points: integer('points').notNull().default(0),
   },
@@ -157,6 +172,7 @@ export const results = pgTable(
     unique('results_user_game_puzzle_uq').on(t.userId, t.gameId, t.puzzleKey),
     index('results_user_submitted_idx').on(t.userId, t.submittedAt),
     index('results_game_puzzle_idx').on(t.gameId, t.puzzleKey),
+    index('results_user_game_day_idx').on(t.userId, t.gameDay),
   ],
 );
 
