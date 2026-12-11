@@ -140,8 +140,8 @@ describe('clan board', () => {
   it('lists only clans, ranks by the sum of member points (bonus included), and reports a streak', async () => {
     const board = (await api('out').get('/leaderboards/clans')).body;
     expect(board.entries).toEqual([
-      { rank: 1, groupId: G, name: 'Gamma', memberCount: 4, points: 125 + 88 + 31, streakDays: 1 },
-      { rank: 2, groupId: K, name: 'Kappa', memberCount: 2, points: 85 + 85, streakDays: 1 },
+      { rank: 1, groupId: G, name: 'Gamma', memberCount: 4, points: 125 + 88 + 31, streakDays: 1, isMine: false },
+      { rank: 2, groupId: K, name: 'Kappa', memberCount: 2, points: 85 + 85, streakDays: 1, isMine: false },
     ]);
     // Duo (H) is not a clan.
     expect(board.entries.some((e: { groupId: string }) => e.groupId === H)).toBe(false);
@@ -151,6 +151,33 @@ describe('clan board', () => {
     const page = (await api('a').get('/leaderboards/clans?limit=1&offset=1')).body;
     expect(page.entries).toHaveLength(1);
     expect(page.entries[0]).toMatchObject({ name: 'Kappa', rank: 2 });
+  });
+
+  it('flags the caller\'s clans with isMine and returns their clan as `me`', async () => {
+    const asA = (await api('a').get('/leaderboards/clans')).body;
+    expect(asA.entries.map((e: { name: string; isMine: boolean }) => [e.name, e.isMine])).toEqual([
+      ['Gamma', true],
+      ['Kappa', false],
+    ]);
+    expect(asA.me).toEqual({ rank: 1, groupId: G, name: 'Gamma', memberCount: 4, points: 244, streakDays: 1, isMine: true });
+
+    // e is in Kappa (a clan) and in Duo (not a clan).
+    const asE = (await api('e').get('/leaderboards/clans')).body;
+    expect(asE.entries.map((e: { isMine: boolean }) => e.isMine)).toEqual([false, true]);
+    expect(asE.me).toMatchObject({ rank: 2, groupId: K, name: 'Kappa', isMine: true });
+  });
+
+  it('pins `me` with its real rank when the caller\'s clan is outside the page', async () => {
+    const page = (await api('e').get('/leaderboards/clans?limit=1')).body;
+    expect(page.entries).toHaveLength(1);
+    expect(page.entries[0]).toMatchObject({ name: 'Gamma', isMine: false });
+    expect(page.me).toMatchObject({ rank: 2, groupId: K, name: 'Kappa', points: 170, isMine: true });
+  });
+
+  it('`me` is null (and no entry is mine) for someone in no clan', async () => {
+    const board = (await api('out').get('/leaderboards/clans')).body;
+    expect(board.me).toBeNull();
+    expect(board.entries.some((e: { isMine: boolean }) => e.isMine)).toBe(false);
   });
 
   it('removing clan status removes the group', async () => {

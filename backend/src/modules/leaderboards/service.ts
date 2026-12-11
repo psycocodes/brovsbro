@@ -42,10 +42,14 @@ export interface ClanLeaderboardEntry {
   memberCount: number;
   points: number;
   streakDays: number;
+  /** The caller is a current member of this clan. */
+  isMine: boolean;
 }
 export interface ClanLeaderboard {
   period: Period;
   entries: ClanLeaderboardEntry[];
+  /** The caller's best-ranked clan with its real rank, even outside the page; null if they are in none. */
+  me: ClanLeaderboardEntry | null;
 }
 export interface GroupTodayEntry {
   gameId: string;
@@ -214,10 +218,12 @@ export async function getGroupLeaderboard(
 /**
  * Clans (groups with is_clan) ranked by CLANS.aggregate over the members' group-scope points
  * (default: the sum, group bonus included). Streak = consecutive game-days on which at least
- * CLANS.streakMemberFraction of members played any of the clan's games.
+ * CLANS.streakMemberFraction of members played any of the clan's games. Each entry says whether
+ * the caller belongs to it (`isMine`), and `me` is the caller's best-ranked clan wherever it falls.
  */
 export async function getClanLeaderboard(
   ctx: AppContext,
+  callerId: string,
   period: Period,
   limit: number,
   offset: number,
@@ -226,6 +232,7 @@ export async function getClanLeaderboard(
   const clanIds = (await ctx.db.select({ id: groups.id }).from(groups).where(eq(groups.isClan, true))).map((r) => r.id);
   const scores = await scoreGroups(ctx.db, clanIds, period, now);
   const today = utcDate(now);
+  const mine = new Set(scores.filter((s) => s.members.some((m) => m.userId === callerId)).map((s) => s.groupId));
 
   const rows = scores
     .filter((s) => s.members.length > 0)
@@ -240,11 +247,14 @@ export async function getClanLeaderboard(
         memberCount: s.members.length,
         points,
         streakDays: computeStreak(days, today),
+        isMine: mine.has(s.groupId),
       };
     })
     .sort((a, b) => byPointsThenName({ points: a.points, name: a.name, id: a.groupId }, { points: b.points, name: b.name, id: b.groupId }));
 
-  return { period, entries: withRanks(rows).slice(offset, offset + limit) };
+  const ranked = withRanks(rows);
+  // `ranked` is sorted best first, so the first of the caller's clans is their best-ranked one.
+  return { period, entries: ranked.slice(offset, offset + limit), me: ranked.find((r) => r.isMine) ?? null };
 }
 
 // ---- Group today ------------------------------------------------------------------------------

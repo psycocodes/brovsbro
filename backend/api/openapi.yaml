@@ -482,6 +482,10 @@ paths:
         Only groups with `isClan: true` appear. Clan points are the sum of the members' points in
         group scope (only the clan's chosen games, group bonus included); `streakDays` is the run of
         game-days on which at least half the members played.
+
+        Each entry has `isMine` (the caller is a current member of that clan). `me` is the caller's
+        best-ranked clan with its real rank, even when it is outside the returned page (so a client
+        can pin it under the list); `null` if the caller is in no clan.
       x-status: implemented
       parameters:
         - $ref: '#/components/parameters/Period'
@@ -1027,7 +1031,7 @@ components:
             - { type: 'null' }
     ClanLeaderboardEntry:
       type: object
-      required: [rank, groupId, name, memberCount, points, streakDays]
+      required: [rank, groupId, name, memberCount, points, streakDays, isMine]
       properties:
         rank: { type: integer, minimum: 1 }
         groupId: { type: string, format: uuid }
@@ -1035,14 +1039,22 @@ components:
         memberCount: { type: integer, minimum: 1 }
         points: { type: integer, minimum: 0 }
         streakDays: { type: integer, minimum: 0 }
+        isMine: { type: boolean, description: Whether the caller is a current member of this clan. }
     ClanLeaderboard:
       type: object
-      required: [period, entries]
+      required: [period, entries, me]
       properties:
         period: { $ref: '#/components/schemas/Period' }
         entries:
           type: array
           items: { $ref: '#/components/schemas/ClanLeaderboardEntry' }
+        me:
+          description: |
+            The caller's best-ranked clan (real rank) even when outside the returned page; null if
+            the caller belongs to no clan. Its `isMine` is always true.
+          oneOf:
+            - { $ref: '#/components/schemas/ClanLeaderboardEntry' }
+            - { type: 'null' }
 
     # ---- Chat -----------------------------------------------------------------------------
     ChatScope:
