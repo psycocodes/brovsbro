@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,12 +53,19 @@ class TodayViewModel(
 }
 
 @Composable
-fun TodayScreen(onOpenGame: (String) -> Unit, onOpenChat: (String) -> Unit) {
+fun TodayScreen(onOpenGame: (String) -> Unit, onOpenChat: (String) -> Unit, onOpenProfile: () -> Unit) {
     val container = appContainer()
     val vm = viewModel { TodayViewModel(container.gameRepository, container.resultRepository) }
     val items by vm.items.collectAsStateWithLifecycle()
 
-    ScreenScaffold(title = "Today") { padding ->
+    ScreenScaffold(
+        title = "Today",
+        actions = {
+            IconButton(onClick = onOpenProfile) {
+                Icon(Icons.Filled.AccountCircle, contentDescription = "Profile")
+            }
+        },
+    ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item { PlaceholderNote("game list should come from the group's chosen games") }
             items(items, key = { it.game.id }) { item ->

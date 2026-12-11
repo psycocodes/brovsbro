@@ -1,20 +1,27 @@
 package com.brovsbro.app.ui.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -27,7 +34,9 @@ import com.brovsbro.app.feature.chat.ChatScreen
 import com.brovsbro.app.feature.game.GameScreen
 import com.brovsbro.app.feature.groups.GroupsScreen
 import com.brovsbro.app.feature.leaderboard.LeaderboardScreen
+import com.brovsbro.app.feature.profile.ProfileScreen
 import com.brovsbro.app.feature.today.TodayScreen
+import com.brovsbro.app.ui.appContainer
 
 private data class TopLevelTab(val route: String, val label: String, val icon: ImageVector)
 
@@ -41,6 +50,30 @@ private val tabs = listOf(
 fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    val auth = appContainer().authRepository
+    val restored by auth.sessionRestored.collectAsStateWithLifecycle()
+    val session by auth.session.collectAsStateWithLifecycle()
+
+    // Hold a blank frame until the persisted session is read, so a signed-in user never
+    // sees Sign-in flash by (and vice versa).
+    if (!restored) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        return
+    }
+    val signedIn = session != null
+    val startDestination = remember { if (signedIn) Routes.TODAY else Routes.SIGN_IN }
+
+    // The session drives navigation: signing in lands on Today; signing out (or a revoked
+    // session) clears the whole back stack down to Sign-in.
+    LaunchedEffect(signedIn) {
+        val route = navController.currentBackStackEntry?.destination?.route
+        if (signedIn && route == Routes.SIGN_IN) {
+            navController.navigate(Routes.TODAY) { popUpTo(Routes.SIGN_IN) { inclusive = true } }
+        } else if (!signedIn && route != null && route != Routes.SIGN_IN) {
+            navController.navigate(Routes.SIGN_IN) { popUpTo(navController.graph.id) { inclusive = true } }
+        }
+    }
 
     Scaffold(
         // Screens draw their own top bar (ScreenScaffold), which handles the status bar inset.
@@ -62,22 +95,18 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.SIGN_IN,
+            startDestination = startDestination,
             modifier = Modifier.padding(padding),
         ) {
-            composable(Routes.SIGN_IN) {
-                SignInScreen(onSignedIn = {
-                    navController.navigate(Routes.TODAY) {
-                        popUpTo(Routes.SIGN_IN) { inclusive = true }
-                    }
-                })
-            }
+            composable(Routes.SIGN_IN) { SignInScreen() }
             composable(Routes.TODAY) {
                 TodayScreen(
                     onOpenGame = { navController.navigate(Routes.game(it)) },
                     onOpenChat = { navController.navigate(Routes.chat(it)) },
+                    onOpenProfile = { navController.navigate(Routes.PROFILE) },
                 )
             }
+            composable(Routes.PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.GROUPS) { GroupsScreen() }
             composable(Routes.LEADERBOARD) { LeaderboardScreen() }
             composable(

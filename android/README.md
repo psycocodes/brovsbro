@@ -33,16 +33,21 @@ BroVsBroApp.kt         Application; creates AppContainer
 MainActivity.kt        edge-to-edge, sets BroVsBroTheme + nav host
 di/AppContainer.kt     manual DI; currently binds fakes → swap per endpoint as the API lands
 data/model/            client models (mirror the expected backend contract)
-data/repository/       interfaces: Game, Group, Leaderboard, Result
-data/fake/             in-memory fakes so the UI runs without a backend
+data/repository/       interfaces: Auth, Game, Group, Leaderboard, Result
+data/fake/             in-memory fakes so the UI runs without a backend (FakeAuthRepository: any 6-digit code works)
+data/session/          SessionStore: DataStore-persisted token + user; reused by the real auth repo
 game/                  the core bit: WebView that captures share-button results
   ShareHookScript.kt     JS injected at document start (navigator.share + clipboard hooks)
   ResultCaptureBridge.kt @JavascriptInterface → main thread → CapturedResult
   ResultDeduper.kt       one Share tap can fire multiple hooks; dedupe + size cap (unit tested)
   GameWebView.kt         Compose wrapper around WebView
-feature/               one package per screen: auth, today, game, chat, groups, leaderboard
+feature/               one package per screen: auth, profile, today, game, chat, groups, leaderboard
 ui/                    theme (PLACEHOLDER until design tokens), navigation, shared components
 ```
+
+## Auth and session
+
+`AuthRepository.session` drives navigation: `BroVsBroNavHost` shows a blank frame until `sessionRestored` (the DataStore read finished), starts on Today if signed in and Sign-in otherwise, and reacts to later changes (sign-in lands on Today; sign-out clears the whole back stack to Sign-in). Screens never navigate on auth success/failure themselves.
 
 ## How completion capture works
 

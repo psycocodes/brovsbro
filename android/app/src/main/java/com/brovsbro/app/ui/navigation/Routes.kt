@@ -3,6 +3,7 @@ package com.brovsbro.app.ui.navigation
 object Routes {
     const val SIGN_IN = "sign-in"
     const val TODAY = "today"
+    const val PROFILE = "profile"
     const val GROUPS = "groups"
     const val LEADERBOARD = "leaderboard"
 
