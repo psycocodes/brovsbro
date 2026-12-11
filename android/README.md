@@ -40,8 +40,15 @@ game/                  the core bit: WebView that captures share-button results
   ShareHookScript.kt     JS injected at document start (navigator.share + clipboard hooks)
   ResultCaptureBridge.kt @JavascriptInterface → main thread → CapturedResult
   ResultDeduper.kt       one Share tap can fire multiple hooks; dedupe + size cap (unit tested)
-  GameWebView.kt         Compose wrapper around WebView
-feature/               one package per screen: auth, profile, today, game, chat, groups, leaderboard
+  GameWebView.kt         Compose wrapper around WebView: back = WebView history, progress bar,
+                         error + Retry, persistent cookies, off-site links -> Custom Tab
+  GameWebViewState.kt    hoisted state/controls (progress, error, canGoBack, reload, goBack)
+  GameNavigationPolicy.kt same-site check (registrable domain) for main-frame navigations (unit tested)
+  ExternalBrowser.kt     opens a URL in a Chrome Custom Tab (androidx.browser)
+  ShareTextGameMatcher.kt share text -> matching game id(s) + confidence (unit tested)
+  ResultText.kt          trim/cap rules + share-intent text extraction (unit tested)
+feature/               one package per screen: auth, profile, today, game, chat, groups, leaderboard, submit
+  submit/                "Submit result" screen + ViewModel, Paste button, share-intent inbox
 ui/                    theme (PLACEHOLDER until design tokens), navigation, shared components
 ```
 
@@ -55,6 +62,19 @@ ui/                    theme (PLACEHOLDER until design tokens), navigation, shar
 2. The script defines `navigator.share` (WebView has none) and wraps clipboard writes. When the player taps the game's own Share button, the text goes to `window.BroVsBroBridge.onResult(text, source)`.
 3. `GameViewModel` submits a `CapturedResult` → `ResultRepository` → (later) `POST /results`. The backend parses and scores it. The chat unlocks when the game id shows up in `completedToday`.
 
+### Capture outside the WebView
+
+Some results never pass through the game WebView: login-gated games opened in a Custom Tab (NYT Crossword), or text copied from a game's own app/site. Two entry points feed the same **Submit result** screen (`feature/submit/`):
+
+1. **Share target.** `MainActivity` accepts `ACTION_SEND` `text/plain` (`launchMode="singleTop"`; handled in `onCreate` and `onNewIntent`). The text is posted to `AppContainer.incomingResults` (a buffered inbox, so a cold start still delivers) and `BroVsBroNavHost` opens the screen with source `SHARE_INTENT`.
+2. **Paste.** The "Paste result" button on Today reads the clipboard (empty clipboard shows a toast) and opens the screen with source `PASTE`. This is the main path on iPhone-like flows and whenever sharing is awkward.
+
+`ShareTextGameMatcher` pre-selects the game from share formats (Wordle, Connections, Worldle, Globle, NYT Mini/Crossword) and from URL/name mentions checked against the catalog. One clear winner is auto-selected; otherwise the player picks. The text is sent raw as a `CapturedResult`; the backend still parses and validates. After submit the screen offers "Open chat".
+
+The game screen's overflow menu has **Open in browser** (Custom Tab) and **Reload**. After opening the browser a one-line hint reminds the player to tap the game's Share button and pick Bro vs Bro.
+
+WebView rules (`GameWebView`): back walks WebView history first; main-frame navigation to a different registrable domain than the game (e.g. Google sign-in, social links) opens in a Custom Tab, except server redirects during the first load; cookies are persisted (`flush()` on pause/dispose). `ShareHookScript` is unchanged.
+
 ## Conventions
 
 - New screen: `feature/<name>/<Name>Screen.kt` (+ a ViewModel if it has state), a route in `ui/navigation/Routes.kt`, and wiring in `BroVsBroNavHost`.
@@ -64,6 +84,5 @@ ui/                    theme (PLACEHOLDER until design tokens), navigation, shar
 ## Next up
 
 - [ ] Real API client once `backend/api/openapi.yaml` exists (replace fakes one by one).
-- [ ] Register as an Android share target (`ACTION_SEND text/plain`) for games opened in a Custom Tab (e.g. login-gated games like GeoGuessr if it returns, since Google login is blocked in WebViews).
 - [ ] Replace the placeholder theme with tokens from `design/tokens/`.
 - [ ] Notifications (FCM) for "your group is 4/6 done".
