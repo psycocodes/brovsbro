@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.brovsbro.app.data.model.Game
 import com.brovsbro.app.data.model.GroupDetail
 import com.brovsbro.app.data.model.GroupTodayProgress
-import com.brovsbro.app.data.model.LeaderboardEntry
+import com.brovsbro.app.data.model.PlayerLeaderboardEntry
 import com.brovsbro.app.data.repository.GameRepository
 import com.brovsbro.app.data.repository.GroupRepository
 import com.brovsbro.app.data.repository.LeaderboardRepository
@@ -29,7 +29,7 @@ data class GroupDetailUiState(
     val error: GroupError? = null,
     val detail: GroupDetail? = null,
     val games: List<GroupGameRow> = emptyList(),
-    val board: List<LeaderboardEntry> = emptyList(),
+    val board: List<PlayerLeaderboardEntry> = emptyList(),
     /** Full catalog, for the creator's "edit games" picker. */
     val catalog: List<Game> = emptyList(),
     /** A write (clan toggle / games / leave) is in flight. */
@@ -70,7 +70,7 @@ class GroupDetailViewModel(
         val detail: GroupDetail,
         val today: List<GroupTodayProgress>,
         val catalog: List<Game>,
-        val board: List<LeaderboardEntry>,
+        val board: List<PlayerLeaderboardEntry>,
     )
 
     private suspend fun load() {
@@ -80,7 +80,7 @@ class GroupDetailViewModel(
                 val today = async { groups.today(groupId) }
                 val catalog = async { gameRepo.games() }
                 // The board is nice-to-have: a failure shows an empty board, not an error page.
-                val board = async { groupCall { leaderboard.groupBoard(groupId) }.getOrDefault(emptyList()) }
+                val board = async { groupCall { leaderboard.groupBoard(groupId).entries }.getOrDefault(emptyList()) }
                 Loaded(detail.await(), today.await(), catalog.await(), board.await())
             }
         }.onSuccess { l ->

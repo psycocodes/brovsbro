@@ -33,7 +33,7 @@ class AppContainer(context: Context) {
     val gameRepository: GameRepository = FakeGameRepository()
     val resultRepository: ResultRepository = FakeResultRepository()
     val groupRepository: GroupRepository = FakeGroupRepository(authRepository, resultRepository)
-    val leaderboardRepository: LeaderboardRepository = FakeLeaderboardRepository(groupRepository)
+    val leaderboardRepository: LeaderboardRepository = FakeLeaderboardRepository(groupRepository, authRepository)
     val chatRepository: ChatRepository = FakeChatRepository(resultRepository, authRepository, groupRepository)
 
     /** Share-target text from MainActivity waiting for the nav host to open the submit screen. */

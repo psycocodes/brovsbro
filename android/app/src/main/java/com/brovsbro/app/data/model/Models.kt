@@ -30,13 +30,6 @@ data class GroupSummary(
     val isClan: Boolean,
 )
 
-data class LeaderboardEntry(
-    val rank: Int,
-    val displayName: String,
-    val points: Int,
-    val streakDays: Int,
-)
-
 enum class CaptureSource {
     WEB_SHARE,
     CLIPBOARD,
