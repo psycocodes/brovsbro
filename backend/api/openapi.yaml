@@ -92,10 +92,13 @@ paths:
       operationId: getInvitePreview
       summary: Invite link landing page
       description: |
-        Minimal HTML page with `og:` tags so WhatsApp and similar apps render a link preview, which
-        then redirects into the web app (or the Android app via an app link). Not used by API clients.
+        Minimal HTML page with `og:` tags (group name and member count only) so WhatsApp and similar
+        apps render a link preview. The page offers "Open in the app" (`brovsbro://join/CODE`) and
+        "Continue in the browser" (`{WEB_APP_URL}/join/CODE`). Not used by API clients; it does not
+        redirect automatically. The code is matched like `POST /groups/join` (case, spaces and
+        dashes ignored).
       security: []
-      x-status: spec-only
+      x-status: implemented
       parameters:
         - name: code
           in: path
@@ -475,11 +478,19 @@ paths:
 
         Messages come newest first. To page backwards pass the previous page's `nextBefore` as
         `before`. For live updates open the WebSocket (`GET /chat/ws`).
-      x-status: spec-only
+
+        Checks run in this order: unknown `gameId` is 404; for `group`, a caller who is not a
+        member (or a group that does not exist) is 403 `FORBIDDEN`, and a game the group does not
+        play is 404; finally an unfinished game is 403 `CHAT_LOCKED`. `groupId` is required for
+        `group` and rejected for `global` (400).
+
+        Server note: until the results module lands, "today" is the current UTC day and only
+        `PARSED`/`MANUAL` results unlock chat; `UNPARSEABLE` ones do not.
+      x-status: implemented
       parameters:
         - name: before
           in: query
-          description: Opaque cursor; return messages older than this. Use `nextBefore` from the previous page.
+          description: Opaque cursor; return messages older than this. Use `nextBefore` from the previous page (a malformed cursor is a 400).
           schema: { type: string }
         - name: limit
           in: query
@@ -503,8 +514,11 @@ paths:
       tags: [Chat]
       operationId: postChatMessage
       summary: Post a chat message
-      description: Same unlock and membership rules as the history endpoint. Fans out to WebSocket subscribers.
-      x-status: spec-only
+      description: |
+        Same unlock and membership rules as the history endpoint. Fans out to WebSocket subscribers.
+        `text` is trimmed and must be 1 to 500 characters. Each user may post at most 5 messages per
+        10 seconds; beyond that the server answers 429 `RATE_LIMITED` with `Retry-After`.
+      x-status: implemented
       requestBody:
         required: true
         content:
@@ -555,10 +569,14 @@ paths:
         Clients should backfill missed messages over REST after reconnecting.
 
         **Keepalive.** Send `ping` at least every 30 seconds; the server answers `pong`. Idle sockets
-        are closed after 60 seconds. Reconnect with exponential backoff. Clients never send chat text
+        are closed with code 4408. Frames larger than 16 KiB close the socket (1009). A frame that
+        is not valid JSON or does not match a client schema gets an `error` (`VALIDATION_ERROR`)
+        and the socket stays open; any frame other than `auth`/`ping` before authenticating gets
+        `UNAUTHORIZED` and close 4401. Subscribing twice to the same room is a no-op that still
+        answers `subscribed`. Reconnect with exponential backoff. Clients never send chat text
         over the socket; `POST /chat/{gameId}/{scope}` is the only write path.
       security: []
-      x-status: spec-only
+      x-status: implemented
       x-websocket:
         clientMessages: { $ref: '#/components/schemas/WsClientMessage' }
         serverMessages: { $ref: '#/components/schemas/WsServerMessage' }
@@ -574,7 +592,7 @@ paths:
       description: |
         Idempotent upsert keyed by `fcmToken`; if the token was registered by another user it moves
         to the caller. Call on every app launch and whenever FCM rotates the token.
-      x-status: spec-only
+      x-status: implemented
       requestBody:
         required: true
         content:
@@ -995,7 +1013,7 @@ components:
         groupId: { type: [string, 'null'], format: uuid, description: Null for `global`. }
         userId: { type: string, format: uuid }
         displayName: { type: string }
-        text: { type: string, minLength: 1, maxLength: 1000 }
+        text: { type: string, minLength: 1, maxLength: 500 }
         createdAt: { type: string, format: date-time }
     ChatPage:
       type: object
@@ -1013,7 +1031,7 @@ components:
       required: [text]
       additionalProperties: false
       properties:
-        text: { type: string, minLength: 1, maxLength: 1000, description: Trimmed; must not be blank. }
+        text: { type: string, minLength: 1, maxLength: 500, description: Trimmed before validation; must not be blank. Max 500 characters after trimming. }
 
     # ---- Chat WebSocket frames (see GET /chat/ws) -----------------------------------------
     WsAuth:
