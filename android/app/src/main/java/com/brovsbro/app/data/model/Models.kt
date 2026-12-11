@@ -37,7 +37,17 @@ data class LeaderboardEntry(
     val streakDays: Int,
 )
 
-enum class CaptureSource { WEB_SHARE, CLIPBOARD, MANUAL }
+enum class CaptureSource {
+    WEB_SHARE,
+    CLIPBOARD,
+    MANUAL,
+
+    /** Text shared into the app from another app (Android share sheet), e.g. from a Custom Tab. */
+    SHARE_INTENT,
+
+    /** Text the player pasted/read from the clipboard via the "Paste result" flow. */
+    PASTE,
+}
 
 /** Raw result captured on device. Parsing and scoring happen on the backend. */
 data class CapturedResult(

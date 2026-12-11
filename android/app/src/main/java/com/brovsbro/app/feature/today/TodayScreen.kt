@@ -25,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brovsbro.app.data.model.Game
 import com.brovsbro.app.data.repository.GameRepository
 import com.brovsbro.app.data.repository.ResultRepository
+import com.brovsbro.app.feature.submit.PasteResultButton
 import com.brovsbro.app.ui.appContainer
 import com.brovsbro.app.ui.components.PlaceholderNote
 import com.brovsbro.app.ui.components.ScreenScaffold
@@ -53,7 +54,12 @@ class TodayViewModel(
 }
 
 @Composable
-fun TodayScreen(onOpenGame: (String) -> Unit, onOpenChat: (String) -> Unit, onOpenProfile: () -> Unit) {
+fun TodayScreen(
+    onOpenGame: (String) -> Unit,
+    onOpenChat: (String) -> Unit,
+    onOpenProfile: () -> Unit,
+    onPasteResult: (String) -> Unit = {},
+) {
     val container = appContainer()
     val vm = viewModel { TodayViewModel(container.gameRepository, container.resultRepository) }
     val items by vm.items.collectAsStateWithLifecycle()
@@ -61,6 +67,7 @@ fun TodayScreen(onOpenGame: (String) -> Unit, onOpenChat: (String) -> Unit, onOp
     ScreenScaffold(
         title = "Today",
         actions = {
+            PasteResultButton(onPasteResult)
             IconButton(onClick = onOpenProfile) {
                 Icon(Icons.Filled.AccountCircle, contentDescription = "Profile")
             }

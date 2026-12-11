@@ -1,5 +1,7 @@
 package com.brovsbro.app.ui.navigation
 
+import com.brovsbro.app.data.model.CaptureSource
+
 object Routes {
     const val SIGN_IN = "sign-in"
     const val TODAY = "today"
@@ -10,6 +12,14 @@ object Routes {
     const val ARG_GAME_ID = "gameId"
     const val GAME = "game/{$ARG_GAME_ID}"
     const val CHAT = "chat/{$ARG_GAME_ID}"
+
+    const val ARG_SOURCE = "source"
+    const val ARG_TEXT = "text"
+    const val SUBMIT_RESULT = "submit-result?$ARG_SOURCE={$ARG_SOURCE}&$ARG_TEXT={$ARG_TEXT}"
+
+    /** [encodedText] must already be URI-encoded (see `openSubmitResult`). */
+    fun submitResult(encodedText: String, source: CaptureSource) =
+        "submit-result?$ARG_SOURCE=${source.name}&$ARG_TEXT=$encodedText"
 
     fun game(gameId: String) = "game/$gameId"
     fun chat(gameId: String) = "chat/$gameId"

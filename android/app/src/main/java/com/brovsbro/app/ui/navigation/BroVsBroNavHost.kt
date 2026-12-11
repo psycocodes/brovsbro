@@ -29,6 +29,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.brovsbro.app.data.model.CaptureSource
+import com.brovsbro.app.feature.submit.HandleIncomingResults
+import com.brovsbro.app.feature.submit.openSubmitResult
+import com.brovsbro.app.feature.submit.submitResultDestination
 import com.brovsbro.app.feature.auth.SignInScreen
 import com.brovsbro.app.feature.chat.ChatScreen
 import com.brovsbro.app.feature.game.GameScreen
@@ -74,6 +78,8 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
             navController.navigate(Routes.SIGN_IN) { popUpTo(navController.graph.id) { inclusive = true } }
         }
     }
+    // Shared results wait in the inbox until there is a signed-in user to submit them.
+    if (signedIn) HandleIncomingResults(navController)
 
     Scaffold(
         // Screens draw their own top bar (ScreenScaffold), which handles the status bar inset.
@@ -104,9 +110,11 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
                     onOpenGame = { navController.navigate(Routes.game(it)) },
                     onOpenChat = { navController.navigate(Routes.chat(it)) },
                     onOpenProfile = { navController.navigate(Routes.PROFILE) },
+                    onPasteResult = { navController.openSubmitResult(it, CaptureSource.PASTE) },
                 )
             }
             composable(Routes.PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
+            submitResultDestination(navController)
             composable(Routes.GROUPS) { GroupsScreen() }
             composable(Routes.LEADERBOARD) { LeaderboardScreen() }
             composable(
