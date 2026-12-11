@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+# Embedded dev database (PGlite)
+.data/
+# Secrets
+.env
+.env.*
+!.env.example
