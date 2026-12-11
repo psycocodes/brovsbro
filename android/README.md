@@ -31,11 +31,12 @@ All versions live in `gradle/libs.versions.toml`.
 ```
 BroVsBroApp.kt         Application; creates AppContainer
 MainActivity.kt        edge-to-edge, sets BroVsBroTheme + nav host
-di/AppContainer.kt     manual DI; currently binds fakes → swap per endpoint as the API lands
-data/model/            client models (mirror the expected backend contract)
+di/AppContainer.kt     manual DI; fakes by default, Remote* repositories when BuildConfig.API_BASE_URL is set
+data/model/            client models (mirror the backend contract)
 data/repository/       interfaces: Auth, Chat, Game, Group, Leaderboard, Result
 data/fake/             in-memory fakes so the UI runs without a backend (FakeAuthRepository: any 6-digit code works)
-data/session/          SessionStore: DataStore-persisted token + user; reused by the real auth repo
+data/remote/           the real backend client (see "Talking to the backend")
+data/session/          SessionStore: DataStore-persisted token + user; shared by the fake and real auth repos
 game/                  the core bit: WebView that captures share-button results
   ShareHookScript.kt     JS injected at document start (navigator.share + clipboard hooks)
   ResultCaptureBridge.kt @JavascriptInterface → main thread → CapturedResult
@@ -68,11 +69,49 @@ Models follow `backend/api/openapi.yaml` (`git show backend/v1-proposal:backend/
 - `data/fake/FakeChatRepository.kt`: seeds 12 messages per room, enforces the lock via `ResultRepository.completedToday` (and group membership), simulates an incoming message every 20 s while the flow is collected, `receive(...)` for tests.
 - `feature/chat/`: `ChatViewModel` (scope Group/Global, group picker = my groups that play this game, locked state, send, incoming, load older), `ChatScreen` (locked state has "Play now"), `ChatTime.kt` (relative time), `ChatErrors.kt`. Max 500 characters in the client (the contract allows 1000).
 - `data/model/LeaderboardModels.kt`: `Period` (day/week/all), `PlayerLeaderboard {period, entries, me}`, `ClanLeaderboard {period, entries}`. `LeaderboardRepository`: `players(period)`, `clans(period)`, `groupBoard(groupId, period)`. `FakeLeaderboardRepository` (own file) puts me at rank 57 so the pinned row is exercised.
-- `feature/leaderboard/`: `LeaderboardViewModel` (tab x period x group selection, generic `BoardRow`), `LeaderboardScreen` (my row highlighted, pinned at the bottom when off-screen). The clan board has no `me`, so clans of groups I am in are highlighted by `groupId`.
+- `feature/leaderboard/`: `LeaderboardViewModel` (tab x period x group selection, generic `BoardRow`), `LeaderboardScreen` (my row highlighted, pinned at the bottom when off-screen). The clan board carries `isMine` per entry and a top-level `me` (my best clan, real rank), used for the highlight and the pinned row.
 
 ## Auth and session
 
 `AuthRepository.session` drives navigation: `BroVsBroNavHost` shows a blank frame until `sessionRestored` (the DataStore read finished), starts on Today if signed in and Sign-in otherwise, and reacts to later changes (sign-in lands on Today; sign-out clears the whole back stack to Sign-in). Screens never navigate on auth success/failure themselves.
+
+## Talking to the backend
+
+By default the app runs on in-memory fakes. To use the real API, point it at a backend:
+
+```sh
+# terminal 1: the backend (Node 24; login codes are printed in its log)
+cd backend && npm install && npm run dev        # http://localhost:3000
+
+# terminal 2 (or Android Studio): build with the base URL
+cd android
+./gradlew installDebug -Pbrovsbro.apiBaseUrl=http://10.0.2.2:3000
+```
+
+Or put `brovsbro.apiBaseUrl=http://10.0.2.2:3000` in `android/local.properties` (git-ignored) and build as usual. `10.0.2.2` is the host machine as seen from the Android emulator. On a real phone use `adb reverse tcp:3000 tcp:3000` and `http://localhost:3000`, or the machine's LAN address. Debug builds allow cleartext HTTP/WS only to `10.0.2.2` and `localhost` (`app/src/debug/res/xml/network_security_config.xml`); anything else, and every release build, needs HTTPS.
+
+**How the switch works.** `BuildConfig.API_BASE_URL` is the Gradle property without a trailing `/`. `AppContainer` binds the `Remote*` repositories when it is non-empty and the `Fake*` ones when it is empty (the default, so a plain checkout builds and runs with no backend). It is all-or-nothing on purpose: the fakes depend on each other (chat locks, group progress). It is a compile-time constant, so rebuild after changing it.
+
+**Code map (`data/remote/`).**
+
+```
+Dtos.kt, WsFrames.kt      @Serializable wire types, one per schema in backend/api/openapi.yaml
+ApiMappers.kt             DTO -> domain (ISO timestamps -> epoch millis, isMine/createdByMe from the session user),
+                          ApiJson (the one Json config), CapturedResult -> request
+BroVsBroApi.kt            Retrofit interface (one method per operation) + ApiClient (OkHttp/Retrofit setup)
+AuthInterceptor.kt        Authorization: Bearer from the session; 401 on a token-bearing call -> sign out
+ApiErrors.kt              apiCall { }: HttpException/IOException -> ApiException.Http(status, code, Retry-After) / .Io
+ErrorMapping.kt           ApiException -> AuthException / GroupException / ChatException / ... (typed, per call)
+Remote*Repository.kt      Auth, Game (catalog cached in memory), Group, Leaderboard, Result, Chat
+ChatSocket.kt             one shared WebSocket: auth frame, subscribe per collected room, ping, backoff reconnect
+PendingResults.kt         offline queue (DataStore) + WorkManager retry (network-connected) for POST /results
+```
+
+- **Auth.** The interceptor reads the token from `RemoteAuthRepository.session`. A 401 on a call that carried a token (not login calls) clears the session, which sends the nav host to Sign-in; a late 401 for an old token is ignored. After sign-in, and on app start with a stored session, the device's IANA time zone goes out with `PATCH /me`; `POST /results` and `GET /results/today` send it too.
+- **Errors.** Every non-2xx body is `{error:{code,message}}`; repositories turn it into the typed exceptions the screens already handle (`CHAT_LOCKED` -> `ChatException.Locked`, `RATE_LIMITED` -> `RateLimited(retryAfter)`, ...). IO failures and unreadable bodies become the `Network` variants; unexpected statuses (5xx) too.
+- **Results.** `submit` posts `{gameId, text, source, capturedAt, timezone}`, then refreshes `completedToday` from `GET /results/today` (also on sign-in and on a `chat_unlocked` frame). `accepted: false` throws `ResultException.Rejected(reason)`. If the POST fails with an IO error the result goes into the pending queue (tied to the user) and `ResultSyncWorker` retries it once the network is back; `submit` then returns normally. The server is idempotent, so a retry after an unseen success is harmless.
+- **Chat.** History is REST; the first page's `nextBefore` is remembered per room, so `loadOlder(before = null)` continues correctly. Live messages arrive over the shared socket and are merged by id (a `subscribed` confirmation, e.g. after a reconnect, re-reads the newest page to fill gaps). The socket exists only while a chat screen is collecting.
+- **Tests** use MockWebServer (`mockwebserver3`, with its WebSocket support): `app/src/test/.../data/remote/`.
 
 ## How completion capture works
 
@@ -101,6 +140,6 @@ WebView rules (`GameWebView`): back walks WebView history first; main-frame navi
 
 ## Next up
 
-- [ ] Real API client once `backend/api/openapi.yaml` exists (replace fakes one by one).
+- [x] Real API client (`data/remote/`); remaining: verify on a device against a running backend.
 - [ ] Replace the placeholder theme with tokens from `design/tokens/`.
 - [ ] Notifications (FCM) for "your group is 4/6 done".

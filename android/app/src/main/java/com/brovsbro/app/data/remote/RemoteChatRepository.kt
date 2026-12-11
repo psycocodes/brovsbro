@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
  */
 class RemoteChatRepository(
     private val api: BroVsBroApi,
-    private val socket: ChatSocket,
+    private val socket: ChatFeed,
     results: ResultRepository,
     scope: CoroutineScope,
     private val pageSize: Int = 50,
