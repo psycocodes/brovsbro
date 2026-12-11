@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 enum class SignInStep { EMAIL, CODE }
 
-enum class SignInError { INVALID_EMAIL, INVALID_CODE, NETWORK, UNKNOWN }
+enum class SignInError { INVALID_EMAIL, INVALID_CODE, RATE_LIMITED, NETWORK, UNKNOWN }
 
 data class SignInUiState(
     val step: SignInStep = SignInStep.EMAIL,
@@ -26,6 +26,8 @@ data class SignInUiState(
     val code: String = "",
     val isLoading: Boolean = false,
     val error: SignInError? = null,
+    /** From `Retry-After`, set with [SignInError.RATE_LIMITED] when the server said how long to wait. */
+    val retryAfterSeconds: Int? = null,
     /** Seconds until "resend" is allowed again; 0 means allowed. */
     val resendSecondsLeft: Int = 0,
 ) {
@@ -49,12 +51,12 @@ class SignInViewModel(
     private var cooldownJob: Job? = null
 
     fun onEmailChange(value: String) {
-        _state.update { it.copy(email = value.trim(), error = null) }
+        _state.update { it.copy(email = value.trim(), error = null, retryAfterSeconds = null) }
     }
 
     fun onCodeChange(value: String) {
         val digits = value.filter { it in '0'..'9' }.take(CODE_LENGTH)
-        _state.update { it.copy(code = digits, error = null) }
+        _state.update { it.copy(code = digits, error = null, retryAfterSeconds = null) }
         if (digits.length == CODE_LENGTH) submitCode()
     }
 
@@ -95,12 +97,12 @@ class SignInViewModel(
         if (_state.value.isLoading) return
         cooldownJob?.cancel()
         _state.update {
-            it.copy(step = SignInStep.EMAIL, code = "", error = null, isLoading = false, resendSecondsLeft = 0)
+            it.copy(step = SignInStep.EMAIL, code = "", error = null, retryAfterSeconds = null, isLoading = false, resendSecondsLeft = 0)
         }
     }
 
     private fun launchRequest(onError: () -> Unit = {}, block: suspend () -> Unit) {
-        _state.update { it.copy(isLoading = true, error = null) }
+        _state.update { it.copy(isLoading = true, error = null, retryAfterSeconds = null) }
         viewModelScope.launch {
             try {
                 block()
@@ -108,7 +110,13 @@ class SignInViewModel(
                 throw e
             } catch (e: Exception) {
                 onError()
-                _state.update { it.copy(isLoading = false, error = e.toSignInError()) }
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        error = e.toSignInError(),
+                        retryAfterSeconds = (e as? AuthException.RateLimited)?.retryAfterSeconds,
+                    )
+                }
             }
         }
     }
@@ -128,6 +136,7 @@ class SignInViewModel(
     private fun Exception.toSignInError(): SignInError = when (this) {
         is AuthException.InvalidEmail -> SignInError.INVALID_EMAIL
         is AuthException.InvalidCode -> SignInError.INVALID_CODE
+        is AuthException.RateLimited -> SignInError.RATE_LIMITED
         is AuthException.Network -> SignInError.NETWORK
         else -> SignInError.UNKNOWN
     }
