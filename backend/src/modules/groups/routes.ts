@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { RouteDeps } from '../../context.js';
 import { parse } from '../../lib/errors.js';
 import { currentAuth } from '../../plugins/auth.js';
-import { createGroup, getGroup, joinGroup, listMyGroups, updateGroup } from './service.js';
+import { createGroup, getGroup, joinGroup, leaveGroup, listMyGroups, updateGroup } from './service.js';
 
 const name = z.string().trim().min(1).max(40);
 const gameIds = z.array(z.string().min(1).max(64)).min(1).max(64);
@@ -41,5 +41,11 @@ export function registerGroupRoutes(app: FastifyInstance, { ctx, requireAuth }: 
     const { id } = parse(idParams, req.params);
     const patch = parse(patchBody, req.body);
     return updateGroup(ctx, currentAuth(req).user.id, id, patch);
+  });
+
+  app.post('/groups/:id/leave', auth, async (req, reply) => {
+    const { id } = parse(idParams, req.params);
+    await leaveGroup(ctx, currentAuth(req).user.id, id);
+    return reply.status(204).send();
   });
 }

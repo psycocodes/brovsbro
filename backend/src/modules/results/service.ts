@@ -107,6 +107,37 @@ export async function hasResultFor(db: Db, userId: string, gameId: string, today
 }
 
 /**
+ * For each of `members` (each judged in their own profile timezone), the set of `gameIds` they
+ * have finished on the game's current game-day. Same predicate as `hasResultFor` (including the
+ * `UNPARSEABLE_COUNTS_AS_DONE` policy), batched into one query for group views.
+ */
+export async function completedGamesToday(
+  db: Db,
+  now: Date,
+  members: { userId: string; timezone: string | null }[],
+  gameIds: string[],
+): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>(members.map((m) => [m.userId, new Set<string>()]));
+  if (members.length === 0 || gameIds.length === 0) return out;
+  const rows = await db
+    .select({ userId: results.userId, gameId: results.gameId, gameDay: results.gameDay })
+    .from(results)
+    .where(
+      and(
+        inArray(results.userId, members.map((m) => m.userId)),
+        inArray(results.gameId, gameIds),
+        gte(results.gameDay, addDays(utcDate(now), -2)),
+        UNPARSEABLE_COUNTS_AS_DONE ? undefined : eq(results.parseStatus, 'PARSED'),
+      ),
+    );
+  const tz = new Map(members.map((m) => [m.userId, m.timezone]));
+  for (const r of rows) {
+    if (r.gameDay >= todayFor(r.gameId, now, tz.get(r.userId))) out.get(r.userId)!.add(r.gameId);
+  }
+  return out;
+}
+
+/**
  * Parses, validates, scores and stores a result. See the POST /results description in the spec.
  * Policy summary:
  * - Always resolves (rejections are in the body); only an unknown game id throws a 400.
