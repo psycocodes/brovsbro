@@ -29,9 +29,9 @@ class AppContainer(context: Context) {
     val sessionStore: SessionStore = DataStoreSessionStore(context)
     val authRepository: AuthRepository = FakeAuthRepository(sessionStore, appScope)
     val gameRepository: GameRepository = FakeGameRepository()
-    val groupRepository: GroupRepository = FakeGroupRepository()
-    val leaderboardRepository: LeaderboardRepository = FakeLeaderboardRepository()
     val resultRepository: ResultRepository = FakeResultRepository()
+    val groupRepository: GroupRepository = FakeGroupRepository(authRepository, resultRepository)
+    val leaderboardRepository: LeaderboardRepository = FakeLeaderboardRepository(groupRepository)
 
     /** Share-target text from MainActivity waiting for the nav host to open the submit screen. */
     val incomingResults = IncomingResultInbox()

@@ -36,7 +36,10 @@ import com.brovsbro.app.feature.submit.submitResultDestination
 import com.brovsbro.app.feature.auth.SignInScreen
 import com.brovsbro.app.feature.chat.ChatScreen
 import com.brovsbro.app.feature.game.GameScreen
+import com.brovsbro.app.feature.groups.CreateGroupScreen
+import com.brovsbro.app.feature.groups.GroupDetailScreen
 import com.brovsbro.app.feature.groups.GroupsScreen
+import com.brovsbro.app.feature.groups.JoinGroupScreen
 import com.brovsbro.app.feature.leaderboard.LeaderboardScreen
 import com.brovsbro.app.feature.profile.ProfileScreen
 import com.brovsbro.app.feature.today.TodayScreen
@@ -115,7 +118,40 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
             }
             composable(Routes.PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
             submitResultDestination(navController)
-            composable(Routes.GROUPS) { GroupsScreen() }
+            composable(Routes.GROUPS) {
+                GroupsScreen(
+                    onOpenGroup = { navController.navigate(Routes.groupDetail(it)) },
+                    onCreateGroup = { navController.navigate(Routes.GROUP_CREATE) },
+                    onJoinGroup = { navController.navigate(Routes.GROUP_JOIN) },
+                )
+            }
+            composable(Routes.GROUP_CREATE) {
+                CreateGroupScreen(
+                    onBack = { navController.popBackStack() },
+                    onCreated = { id ->
+                        navController.navigate(Routes.groupDetail(id)) {
+                            popUpTo(Routes.GROUP_CREATE) { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable(Routes.GROUP_JOIN) {
+                JoinGroupScreen(
+                    onBack = { navController.popBackStack() },
+                    onJoined = { id ->
+                        navController.navigate(Routes.groupDetail(id)) {
+                            popUpTo(Routes.GROUP_JOIN) { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable(
+                Routes.GROUP_DETAIL,
+                arguments = listOf(navArgument(Routes.ARG_GROUP_ID) { type = NavType.StringType }),
+            ) { entry ->
+                val groupId = requireNotNull(entry.arguments?.getString(Routes.ARG_GROUP_ID))
+                GroupDetailScreen(groupId = groupId, onBack = { navController.popBackStack() })
+            }
             composable(Routes.LEADERBOARD) { LeaderboardScreen() }
             composable(
                 Routes.GAME,

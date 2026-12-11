@@ -21,6 +21,14 @@ object Routes {
     fun submitResult(encodedText: String, source: CaptureSource) =
         "submit-result?$ARG_SOURCE=${source.name}&$ARG_TEXT=$encodedText"
 
+    // Distinct prefixes so "group-create" can never be read as a {groupId}.
+    const val ARG_GROUP_ID = "groupId"
+    const val GROUP_CREATE = "group-create"
+    const val GROUP_JOIN = "group-join"
+    const val GROUP_DETAIL = "group/{$ARG_GROUP_ID}"
+
+    fun groupDetail(groupId: String) = "group/$groupId"
+
     fun game(gameId: String) = "game/$gameId"
     fun chat(gameId: String) = "chat/$gameId"
 
