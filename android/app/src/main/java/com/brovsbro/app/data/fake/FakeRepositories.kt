@@ -3,7 +3,6 @@ package com.brovsbro.app.data.fake
 import com.brovsbro.app.data.model.CapturedResult
 import com.brovsbro.app.data.model.CompletionSignal.SHARE_TEXT
 import com.brovsbro.app.data.model.Game
-import com.brovsbro.app.data.model.GroupSummary
 import com.brovsbro.app.data.model.LeaderboardEntry
 import com.brovsbro.app.data.repository.GameRepository
 import com.brovsbro.app.data.repository.GroupRepository
@@ -45,14 +44,19 @@ class FakeGameRepository : GameRepository {
     override suspend fun game(id: String): Game? = catalog.firstOrNull { it.id == id }
 }
 
-class FakeGroupRepository : GroupRepository {
-    override suspend fun myGroups(): List<GroupSummary> = listOf(
-        GroupSummary("g1", "Hostel 4B", 6, listOf("wordle", "connections", "globle", "krillion"), isClan = true),
-        GroupSummary("g2", "Lab partners", 3, listOf("wordle", "minute-cryptic"), isClan = false),
-    )
-}
+/** [groups], when given, makes [groupBoard] list the real (fake) members of that group. */
+class FakeLeaderboardRepository(private val groups: GroupRepository? = null) : LeaderboardRepository {
+    override suspend fun groupBoard(groupId: String): List<LeaderboardEntry> {
+        val members = groups?.detail(groupId)?.members ?: return emptyList()
+        // Canned numbers: only the ordering/shape matters until the backend scores things.
+        return members
+            .map { it to (it.displayName.hashCode().and(0xFF) * 4 + it.doneToday * 10) }
+            .sortedByDescending { (_, points) -> points }
+            .mapIndexed { index, (member, points) ->
+                LeaderboardEntry(index + 1, member.displayName, points, streakDays = 1 + points % 12)
+            }
+    }
 
-class FakeLeaderboardRepository : LeaderboardRepository {
     override suspend fun globalPlayers(): List<LeaderboardEntry> = listOf(
         LeaderboardEntry(1, "kai", 1240, 21),
         LeaderboardEntry(2, "mohikshit", 1185, 9),

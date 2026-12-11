@@ -2,7 +2,9 @@ package com.brovsbro.app.data.repository
 
 import com.brovsbro.app.data.model.CapturedResult
 import com.brovsbro.app.data.model.Game
+import com.brovsbro.app.data.model.GroupDetail
 import com.brovsbro.app.data.model.GroupSummary
+import com.brovsbro.app.data.model.GroupTodayProgress
 import com.brovsbro.app.data.model.LeaderboardEntry
 import kotlinx.coroutines.flow.StateFlow
 
@@ -12,13 +14,44 @@ interface GameRepository {
     suspend fun game(id: String): Game?
 }
 
+/**
+ * Groups and clans. All suspend functions throw [com.brovsbro.app.data.model.GroupException]
+ * subtypes on expected failures.
+ */
 interface GroupRepository {
+    /** `GET /groups` */
     suspend fun myGroups(): List<GroupSummary>
+
+    /** `POST /groups {name, gameIds}`: the caller becomes creator and first member. */
+    suspend fun create(name: String, gameIds: List<String>): GroupDetail
+
+    /** `POST /groups/join {inviteCode}`: idempotent if already a member. */
+    suspend fun join(inviteCode: String): GroupDetail
+
+    /** `GET /groups/{id}` */
+    suspend fun detail(groupId: String): GroupDetail
+
+    /** `GET /groups/{id}/today`: one row per group game. */
+    suspend fun today(groupId: String): List<GroupTodayProgress>
+
+    /** `PATCH /groups/{id}`: creator only; null fields stay unchanged. */
+    suspend fun update(
+        groupId: String,
+        name: String? = null,
+        gameIds: List<String>? = null,
+        isClan: Boolean? = null,
+    ): GroupDetail
+
+    /** Leaves the group (non-creators only). */
+    suspend fun leave(groupId: String)
 }
 
 interface LeaderboardRepository {
     suspend fun globalPlayers(): List<LeaderboardEntry>
     suspend fun clans(): List<LeaderboardEntry>
+
+    /** `GET /groups/{id}/leaderboard` */
+    suspend fun groupBoard(groupId: String): List<LeaderboardEntry>
 }
 
 interface ResultRepository {
