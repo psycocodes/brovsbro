@@ -31,23 +31,23 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 - [x] External links (outside the game's host) open in a Custom Tab, not inside the game
 
 ### Groups and clans
-- [~] Create group: name + pick games (creator chooses)
-- [~] Join group by invite code; share invite via the Android share sheet
-- [~] Group detail: members, today's progress per game ("4/6 done", drives the group bonus UI), group leaderboard
-- [~] Clan toggle (appear on the global board as a clan); creator-only game list edit
+- [x] Create group: name + pick games (creator chooses)
+- [x] Join group by invite code; share invite via the Android share sheet
+- [x] Group detail: members, today's progress per game ("4/6 done", drives the group bonus UI), group leaderboard
+- [x] Clan toggle (appear on the global board as a clan); creator-only game list edit
 
 ### Leaderboards and streaks
-- [ ] Period tabs: day / week / all
-- [ ] Players / clans / my group boards
-- [ ] Highlight the current user's row; show streak days
+- [~] Period tabs: day / week / all
+- [~] Players / clans / my group boards
+- [~] Highlight the current user's row; show streak days
 
 ### Today screen
-- [~] Today = games from all my groups, with done state, my streak, and group progress per game
+- [x] Today = games from all my groups, with done state, my streak, and group progress per game
 
 ### Post-game chat
-- [ ] `ChatRepository` with a message `Flow` (fake simulates incoming messages)
-- [ ] Scope toggle: group / global; locked state until that game is done today
-- [ ] Send message, list newest at bottom, basic timestamps
+- [~] `ChatRepository` with a message `Flow` (fake simulates incoming messages)
+- [~] Scope toggle: group / global; locked state until that game is done today
+- [~] Send message, list newest at bottom, basic timestamps
 
 ### Quality
 - [ ] Matcher: add real share-format signatures for Krillion, Minellion, Poople, Noillirk, Cut the Shape, Minute Cryptic (URL/name match only today)
@@ -55,6 +55,8 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 - [ ] Lint clean (`./gradlew lintDebug`) and wired into CI
 - [ ] Session token excluded from cloud backup (`allowBackup` rules) or moved to Keystore-backed storage
 - [ ] Platform splash screen (`core-splashscreen`) to cover session restore
+- [ ] Invite deep link: `brovsbro://join/CODE` (custom scheme, matches the backend `/join/:code` page) opens the join screen prefilled
+- [ ] Group rename UI (repository supports it)
 - [ ] Every screen has a loading, empty and error state
 
 ## 2. Backend (built by Letsbecool + Claude with Kai's go-ahead, 2026-12-11)
