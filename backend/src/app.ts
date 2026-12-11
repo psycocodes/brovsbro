@@ -10,6 +10,8 @@ import { registerInviteRoutes } from './modules/invite/routes.js';
 import { registerGameRoutes } from './modules/games/routes.js';
 import { registerGroupRoutes } from './modules/groups/routes.js';
 import { registerHealthRoutes } from './modules/health/routes.js';
+import { registerLeaderboardRoutes } from './modules/leaderboards/routes.js';
+import { registerResultRoutes } from './modules/results/routes.js';
 import { registerUserRoutes } from './modules/users/routes.js';
 import { makeRequireAuth } from './plugins/auth.js';
 
@@ -52,7 +54,9 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   registerInviteRoutes(app, deps, { webAppUrl: opts.webAppUrl ?? 'http://localhost:5173' });
   // Chat: REST + WebSocket. Other modules push events through `app.chat` (see chat/index.ts).
   registerChat(app, deps, opts.chat);
-  // TODO(next): results, leaderboards. See api/openapi.yaml.
+  // Results notify chat (`app.chat`) when a result unlocks a room, so register after registerChat.
+  registerResultRoutes(app, deps);
+  registerLeaderboardRoutes(app, deps);
 
   return app;
 }
