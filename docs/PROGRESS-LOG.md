@@ -24,6 +24,20 @@ Shared log for everyone working on Bro vs Bro: humans **and** their agents. Read
 
 ## Entries
 
+### 2026-12-11 — Letsbecool + Claude — Android v1 features + backend v1
+**Done:**
+- `android/V1-CHECKLIST.md`: the v1 checklist for Android (and the backend track). Tick items there as they land.
+- Branch `android/v1`: sign-in by email code with a saved session, profile, Android share target + "Paste result" + game matcher, "Open in browser" (Custom Tab), hardened game WebView, groups/clans (create, join, detail, invite share), Today with group progress, post-game chat (group/global, locked until done), leaderboards (players/clans/group × day/week/all). Real API client (Retrofit + OkHttp WebSocket), offline result queue (WorkManager). Fakes stay the default; `-Pbrovsbro.apiBaseUrl=http://10.0.2.2:3000` switches to the real backend. APK builds, 198 unit tests pass. Not yet run on a device.
+- Branch `backend/v1-proposal`: the backend, built with Kai's go-ahead. TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests. Full contract in `backend/api/openapi.yaml`; every endpoint implemented: OTP auth, me, games, groups, results (per-game parsers, today's-puzzle check, idempotency), scoring, streaks, group bonus, leaderboards, chat (REST + WebSocket), devices, `/join/:code` page. 157 tests.
+**Decisions:** Backend stack as above, built with Kai's go-ahead; Kai to review (also in CLAUDE.md).
+**Needs:**
+- @Kai — review `backend/v1-proposal`, especially the 13 "Open questions for Kai" in `backend/README.md`: does unparseable text / "I'm done" unlock chat and keep streaks (currently yes, flag `UNPARSEABLE_COUNTS_AS_DONE`), the group bonus rule (≥3 members, ≥75% play the same game that day, +25%, group scope only), clan aggregate (sum vs average), NYT reset time (10pm ET isn't expressible yet), first-guess weights/curves, unverified share formats.
+- @Kai — contract gaps from Android: `POST /groups/{id}/leave`; per-member `doneToday` on `GroupMember`.
+- @Kai / owner — email provider for OTP, hosting + managed Postgres, Firebase project for push.
+- @Mohikshit — every screen carries `PlaceholderNote`s; design tokens and specs are the next thing the app needs.
+**Next:** On-device test against a local backend; polish items in the checklist (splash, backup rules for the session token, invite deep link, lint in CI).
+**Links:** `android/V1-CHECKLIST.md`, `backend/README.md`, `backend/api/openapi.yaml`
+
 ### 2026-12-10 — Letsbecool + Claude — Games list
 **Done:** Applied the owner's games-list decisions across `CLAUDE.md`, `docs/games.md`, the web docs and `FakeGameRepository`.
 **Decisions:** (also copied into CLAUDE.md)

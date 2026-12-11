@@ -8,6 +8,7 @@ Status keys: `[x]` done · `[~]` in progress · `[ ]` open · **BLOCKED(@owner)*
 
 - [x] Scaffold builds (`assembleDebug`) and unit tests pass locally and in CI (2026-12-11)
 - [x] Wave 1 (all fake-backed features) on `android/v1`: APK builds, 116 unit tests pass (2026-12-11)
+- [x] Wave 2 (real API client) on `android/v1`: APK builds, 198 unit tests pass (2026-12-11)
 
 ## 1. Unblocked: build against fakes now, swap in the real API later
 
@@ -77,14 +78,18 @@ Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite 
 - [ ] **BLOCKED(owner)** Hosting + managed Postgres (Railway / Render?)
 - [ ] **BLOCKED(owner)** Push: Firebase project for FCM; `POST /devices` + sends
 
-- [~] Contract asks from Android: `me`/`isMine` on the clan board (backend); refresh `GET /results/today` on WS `chat_unlocked` (Android)
+- [x] Contract asks from Android: `me`/`isMine` on the clan board; refresh `GET /results/today` on WS `chat_unlocked`
 - [x] Wire chat unlock to the results game-day logic + push `chat_unlocked` on accept (150 backend tests)
 
 ### Android integration (unblocked once the spec lands)
-- [~] HTTP client (Retrofit or Ktor + kotlinx.serialization) generated or hand-written from `openapi.yaml`; bearer token; base URL per build type
-- [~] Replace fakes endpoint by endpoint: auth, games, groups, results, leaderboards, chat
-- [ ] Offline-safe result submission: persist pending results, retry with WorkManager
-- [ ] Realtime chat over the WebSocket
+- [x] HTTP client (Retrofit or Ktor + kotlinx.serialization) generated or hand-written from `openapi.yaml`; bearer token; base URL per build type
+- [x] Replace fakes endpoint by endpoint: auth, games, groups, results, leaderboards, chat
+- [x] Offline-safe result submission: persist pending results, retry with WorkManager
+- [x] Realtime chat over the WebSocket
+- [ ] Contract gaps: `POST /groups/{id}/leave` (no endpoint; Leave shows an error on the real API); per-member `doneToday` on `GroupMember`
+- [ ] Return the submit outcome (score / duplicate / queued offline) to the UI instead of `Unit`
+- [ ] Sign-in: message for `AuthException.RateLimited` (429)
+- [ ] End-to-end run on a device against `npm run dev` (`-Pbrovsbro.apiBaseUrl=http://10.0.2.2:3000`)
 - [ ] Invite links → Android App Links (`assetlinks.json` on the backend domain)
 
 ## 3. Blocked on design — @Mohikshit
