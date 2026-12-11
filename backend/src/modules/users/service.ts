@@ -1,0 +1,53 @@
+import { eq, sql } from 'drizzle-orm';
+import type { AppContext } from '../../context.js';
+import { results, users } from '../../db/schema.js';
+import { notFound } from '../../lib/errors.js';
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  displayName: string;
+  timezone: string | null;
+  streakDays: number;
+  totalPoints: number;
+}
+
+type UserRow = typeof users.$inferSelect;
+
+/**
+ * Builds the public profile. totalPoints is summed from results; streakDays is a placeholder
+ * until the streak engine lands (it needs per-game reset rules + the user's timezone).
+ */
+export async function toProfile(ctx: AppContext, user: UserRow): Promise<UserProfile> {
+  const [{ total }] = (await ctx.db
+    .select({ total: sql<number>`coalesce(sum(${results.points}), 0)::int` })
+    .from(results)
+    .where(eq(results.userId, user.id))) as [{ total: number }];
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    timezone: user.timezone,
+    streakDays: 0,
+    totalPoints: total,
+  };
+}
+
+export async function updateProfile(
+  ctx: AppContext,
+  userId: string,
+  patch: { displayName?: string; timezone?: string },
+): Promise<UserRow> {
+  const [row] = await ctx.db
+    .update(users)
+    .set(patch)
+    .where(eq(users.id, userId))
+    .returning();
+  if (!row) throw notFound('User not found');
+  return row;
+}
+
+/** Default display name: the local part of the email, capped. */
+export function defaultDisplayName(email: string): string {
+  return (email.split('@')[0] ?? 'player').slice(0, 40) || 'player';
+}

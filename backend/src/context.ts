@@ -1,0 +1,22 @@
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Env } from './config/env.js';
+import type { Db } from './db/client.js';
+import type { EmailSender } from './email/sender.js';
+
+/**
+ * Everything a service needs, passed explicitly (no globals) so tests can swap pieces:
+ * an in-memory DB, a MemoryEmailSender, and a controllable clock.
+ */
+export interface AppContext {
+  db: Db;
+  env: Pick<Env, 'AUTH_SECRET' | 'NODE_ENV'>;
+  emailSender: EmailSender;
+  /** Injectable clock. Services must use this instead of `new Date()`. */
+  now: () => Date;
+}
+
+/** What every module's `registerRoutes` receives. `requireAuth` is a Fastify preHandler. */
+export interface RouteDeps {
+  ctx: AppContext;
+  requireAuth: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+}
