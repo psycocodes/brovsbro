@@ -7,6 +7,7 @@ Status keys: `[x]` done · `[~]` in progress · `[ ]` open · **BLOCKED(@owner)*
 ## 0. Baseline
 
 - [x] Scaffold builds (`assembleDebug`) and unit tests pass locally and in CI (2026-12-11)
+- [x] Wave 1 (all fake-backed features) on `android/v1`: APK builds, 116 unit tests pass (2026-12-11)
 
 ## 1. Unblocked: build against fakes now, swap in the real API later
 
@@ -37,21 +38,21 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 - [x] Clan toggle (appear on the global board as a clan); creator-only game list edit
 
 ### Leaderboards and streaks
-- [~] Period tabs: day / week / all
-- [~] Players / clans / my group boards
-- [~] Highlight the current user's row; show streak days
+- [x] Period tabs: day / week / all
+- [x] Players / clans / my group boards
+- [x] Highlight the current user's row; show streak days
 
 ### Today screen
 - [x] Today = games from all my groups, with done state, my streak, and group progress per game
 
 ### Post-game chat
-- [~] `ChatRepository` with a message `Flow` (fake simulates incoming messages)
-- [~] Scope toggle: group / global; locked state until that game is done today
-- [~] Send message, list newest at bottom, basic timestamps
+- [x] `ChatRepository` with a message `Flow` (fake simulates incoming messages)
+- [x] Scope toggle: group / global; locked state until that game is done today
+- [x] Send message, list newest at bottom, basic timestamps
 
 ### Quality
 - [ ] Matcher: add real share-format signatures for Krillion, Minellion, Poople, Noillirk, Cut the Shape, Minute Cryptic (URL/name match only today)
-- [ ] ViewModel unit tests (`kotlinx-coroutines-test`) for each screen with state
+- [~] ViewModel unit tests (`kotlinx-coroutines-test`) for each screen with state (all but Profile)
 - [ ] Lint clean (`./gradlew lintDebug`) and wired into CI
 - [ ] Session token excluded from cloud backup (`allowBackup` rules) or moved to Keystore-backed storage
 - [ ] Platform splash screen (`core-splashscreen`) to cover session restore
@@ -75,11 +76,12 @@ Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite 
 - [ ] **BLOCKED(owner)** Hosting + managed Postgres (Railway / Render?)
 - [ ] **BLOCKED(owner)** Push: Firebase project for FCM; `POST /devices` + sends
 
+- [ ] Contract asks from Android: `me`/`isMine` on the clan board; `GET /results/today` refresh on WS `chat_unlocked`
 - [ ] Wire chat unlock to the results game-day logic + push `chat_unlocked` on accept (results agent, after rebase)
 
 ### Android integration (unblocked once the spec lands)
-- [ ] HTTP client (Retrofit or Ktor + kotlinx.serialization) generated or hand-written from `openapi.yaml`; bearer token; base URL per build type
-- [ ] Replace fakes endpoint by endpoint: auth, games, groups, results, leaderboards, chat
+- [~] HTTP client (Retrofit or Ktor + kotlinx.serialization) generated or hand-written from `openapi.yaml`; bearer token; base URL per build type
+- [~] Replace fakes endpoint by endpoint: auth, games, groups, results, leaderboards, chat
 - [ ] Offline-safe result submission: persist pending results, retry with WorkManager
 - [ ] Realtime chat over the WebSocket
 - [ ] Invite links → Android App Links (`assetlinks.json` on the backend domain)
