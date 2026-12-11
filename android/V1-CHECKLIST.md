@@ -54,11 +54,11 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 ### Quality
 - [ ] Matcher: add real share-format signatures for Krillion, Minellion, Poople, Noillirk, Cut the Shape, Minute Cryptic (URL/name match only today)
 - [~] ViewModel unit tests (`kotlinx-coroutines-test`) for each screen with state (all but Profile)
-- [ ] Lint clean (`./gradlew lintDebug`) and wired into CI
-- [ ] Session token excluded from cloud backup (`allowBackup` rules) or moved to Keystore-backed storage
-- [ ] Platform splash screen (`core-splashscreen`) to cover session restore
-- [ ] Invite deep link: `brovsbro://join/CODE` (custom scheme, matches the backend `/join/:code` page) opens the join screen prefilled
-- [ ] Group rename UI (repository supports it)
+- [~] Lint clean (`./gradlew lintDebug`) and wired into CI
+- [~] Session token excluded from cloud backup (`allowBackup` rules) or moved to Keystore-backed storage
+- [~] Platform splash screen (`core-splashscreen`) to cover session restore
+- [~] Invite deep link: `brovsbro://join/CODE` (custom scheme, matches the backend `/join/:code` page) opens the join screen prefilled
+- [~] Group rename UI (repository supports it)
 - [ ] Every screen has a loading, empty and error state
 
 ## 2. Backend (built by Letsbecool + Claude with Kai's go-ahead, 2026-12-11)
@@ -86,9 +86,9 @@ Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite 
 - [x] Replace fakes endpoint by endpoint: auth, games, groups, results, leaderboards, chat
 - [x] Offline-safe result submission: persist pending results, retry with WorkManager
 - [x] Realtime chat over the WebSocket
-- [ ] Contract gaps: `POST /groups/{id}/leave` (no endpoint; Leave shows an error on the real API); per-member `doneToday` on `GroupMember`
-- [ ] Return the submit outcome (score / duplicate / queued offline) to the UI instead of `Unit`
-- [ ] Sign-in: message for `AuthException.RateLimited` (429)
+- [~] Contract gaps: `POST /groups/{id}/leave` (no endpoint; Leave shows an error on the real API); per-member `doneToday` on `GroupMember`
+- [~] Return the submit outcome (score / duplicate / queued offline) to the UI instead of `Unit`
+- [~] Sign-in: message for `AuthException.RateLimited` (429)
 - [ ] End-to-end run on a device against `npm run dev` (`-Pbrovsbro.apiBaseUrl=http://10.0.2.2:3000`)
 - [ ] Invite links → Android App Links (`assetlinks.json` on the backend domain)
 
