@@ -333,6 +333,26 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /groups/{id}/leave:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    post:
+      tags: [Groups]
+      operationId: leaveGroup
+      summary: Leave a group
+      description: |
+        Removes the caller from the group. Non-members get 404. If the caller is the creator and
+        other members remain, the creator role (`createdBy`, `isCreator`) passes to the
+        earliest-joined remaining member. If the caller is the last member the group is deleted
+        (its games, memberships and group chat messages go with it). The caller's results are kept;
+        boards use current membership, so they stop counting in this group's boards.
+      x-status: implemented
+      responses:
+        '204': { description: Left the group. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /groups/{id}/today:
     parameters:
       - $ref: '#/components/parameters/GroupId'
@@ -865,12 +885,19 @@ components:
         isClan: { type: boolean, description: Whether the group appears on the global clan board. }
     GroupMember:
       type: object
-      required: [userId, displayName, isCreator, joinedAt]
+      required: [userId, displayName, isCreator, joinedAt, doneToday]
       properties:
         userId: { type: string, format: uuid }
         displayName: { type: string }
         isCreator: { type: boolean }
         joinedAt: { type: string, format: date-time }
+        doneToday:
+          type: integer
+          minimum: 0
+          description: |
+            How many of the group's games this member has an accepted result for on their own current
+            game-day (each game's reset rule, in the member's profile timezone). Unparseable and
+            MANUAL results count as done under the same policy that unlocks chat.
     Group:
       description: Full group, returned to members only.
       allOf:
