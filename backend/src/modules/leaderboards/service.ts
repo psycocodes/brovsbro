@@ -1,12 +1,12 @@
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
-import { CLANS } from '../../config/scoring.js';
+import { CLANS, UNPARSEABLE_COUNTS_AS_DONE } from '../../config/scoring.js';
 import { gameOrder } from '../../config/games.js';
 import type { AppContext } from '../../context.js';
 import type { Db } from '../../db/client.js';
 import { groupGames, groupMembers, groups, results, users } from '../../db/schema.js';
 import { notFound } from '../../lib/errors.js';
-import { addDays, startOfUtcDay, utcDate } from '../../lib/time.js';
-import { todayFor } from '../results/service.js';
+import { startOfUtcDay, utcDate } from '../../lib/time.js';
+import { completedGamesToday } from '../results/service.js';
 import { bonusKey, computeGroupBonuses, isBonusActive } from '../scoring/groupBonus.js';
 import { computeStreak, loadStreaks } from '../scoring/streaks.js';
 
@@ -158,7 +158,14 @@ async function scoreGroups(db: Db, groupIds: string[], period: Period, now: Date
             submittedAt: results.submittedAt,
           })
           .from(results)
-          .where(and(inArray(results.userId, allUsers), inArray(results.gameId, allGames)))
+          .where(
+            and(
+              inArray(results.userId, allUsers),
+              inArray(results.gameId, allGames),
+              // Placeholders (0 points) must not activate the bonus or extend clan streaks when the policy is off.
+              UNPARSEABLE_COUNTS_AS_DONE ? undefined : eq(results.parseStatus, 'PARSED'),
+            ),
+          )
       : [];
 
   return groupRows.map((g) => {
@@ -274,25 +281,13 @@ export async function getGroupToday(ctx: AppContext, callerId: string, groupId: 
   const gameIds = games.map((g) => g.gameId);
   if (gameIds.length === 0 || members.length === 0) return [];
 
-  const rows = await ctx.db
-    .select({ userId: results.userId, gameId: results.gameId, gameDay: results.gameDay })
-    .from(results)
-    .where(
-      and(
-        inArray(results.userId, members.map((m) => m.userId)),
-        inArray(results.gameId, gameIds),
-        gte(results.gameDay, addDays(utcDate(now), -2)),
-      ),
-    );
+  // The one "finished today" rule shared with chat unlock and GroupMember.doneToday.
+  const done = await completedGamesToday(ctx.db, now, members, gameIds);
 
   return gameIds
     .sort((a, b) => gameOrder(a) - gameOrder(b))
     .map((gameId) => {
-      const doneIds = new Set<string>();
-      for (const m of members) {
-        const today = todayFor(gameId, now, m.timezone);
-        if (rows.some((r) => r.userId === m.userId && r.gameId === gameId && r.gameDay >= today)) doneIds.add(m.userId);
-      }
+      const doneIds = new Set(members.filter((m) => done.get(m.userId)?.has(gameId)).map((m) => m.userId));
       return {
         gameId,
         done: doneIds.has(callerId),
