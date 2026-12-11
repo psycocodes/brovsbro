@@ -337,8 +337,9 @@ paths:
       description: |
         One entry per game the group plays. Drives the group-bonus UI. "Today" follows each game's
         reset rule; for `LOCAL_MIDNIGHT` games each member's own timezone decides whether they have
-        finished "today's" puzzle.
-      x-status: spec-only
+        finished "today's" puzzle. `bonusActive` says whether the group bonus rule (server config) is
+        currently met for that game.
+      x-status: implemented
       responses:
         '200':
           description: Progress for each of the group's games.
@@ -357,7 +358,7 @@ paths:
       tags: [Leaderboards, Groups]
       operationId: getGroupLeaderboard
       summary: Ranking of members inside a group
-      x-status: spec-only
+      x-status: implemented
       parameters:
         - $ref: '#/components/parameters/Period'
       responses:
@@ -379,16 +380,25 @@ paths:
         Clients send the raw share text and the server parses, validates and scores it. Games with
         no share output send `source: MANUAL` (the "I'm done" button) and may leave `text` empty.
 
-        Always answers 200 for well-formed requests; whether the result counted is in the body
-        (`accepted`, `reason`). Submitting the same puzzle twice is idempotent: the response has
-        `accepted: false`, `reason: ALREADY_SUBMITTED`, and the original `score`/`puzzleId`, with
-        `chatUnlocked: true`.
+        Always answers 200 for well-formed requests (an unknown `gameId` or malformed body is a 400);
+        whether the result counted is in the body (`accepted`, `reason`). Submitting the same puzzle
+        twice is idempotent: the response has `accepted: true`, `duplicate: true` and the original
+        `score`/`puzzleId`.
 
-        Validation: right game, today's puzzle per the game's reset rule, not already submitted
-        for this (user, game, puzzle). Unparseable text is stored raw and flagged
-        (`reason: UNPARSEABLE`); whether it still unlocks chat is a backend policy
-        (`chatUnlocked` tells the client).
-      x-status: spec-only
+        Validation: right game (`WRONG_GAME` when the text is recognisably another game's share),
+        today's puzzle per the game's reset rule (`WRONG_PUZZLE`; numbered or dated puzzles within
+        one day of the player's game-day are accepted to allow timezone skew), not already submitted
+        for this (user, game, puzzle). One result counts per game per game-day.
+
+        Unparseable text and `MANUAL` submissions are stored raw and flagged, score 0, and (friend-trust
+        default, a backend config flag) are still accepted and unlock chat: `accepted: true`,
+        `reason: UNPARSEABLE` for unparseable text. Submitting a parseable share for the same game-day
+        later replaces that placeholder with the real score. If the flag is turned off they are rejected
+        (`accepted: false`, `reason: UNPARSEABLE`, nothing stored).
+
+        Games with no known share format (Krillion, Noillirk, Minellion, Cut the Shape, Poople,
+        Minute Cryptic) accept any non-blank text for a flat participation score.
+      x-status: implemented
       requestBody:
         required: true
         content:
@@ -409,7 +419,12 @@ paths:
       operationId: listTodayResults
       summary: My accepted results for today's puzzles
       description: Drives the "finished" state and chat unlock in the UI.
-      x-status: spec-only
+      x-status: implemented
+      parameters:
+        - name: timezone
+          in: query
+          description: IANA zone overriding the profile timezone for deciding what "today" is.
+          schema: { type: string, maxLength: 64 }
       responses:
         '200':
           description: One entry per game finished today.
@@ -425,7 +440,7 @@ paths:
       tags: [Leaderboards]
       operationId: getPlayerLeaderboard
       summary: Global player ranking
-      x-status: spec-only
+      x-status: implemented
       parameters:
         - $ref: '#/components/parameters/Period'
         - $ref: '#/components/parameters/Limit'
@@ -444,8 +459,11 @@ paths:
       tags: [Leaderboards]
       operationId: getClanLeaderboard
       summary: Global clan ranking
-      description: 'Only groups with `isClan: true` appear.'
-      x-status: spec-only
+      description: |
+        Only groups with `isClan: true` appear. Clan points are the sum of the members' points in
+        group scope (only the clan's chosen games, group bonus included); `streakDays` is the run of
+        game-days on which at least half the members played.
+      x-status: implemented
       parameters:
         - $ref: '#/components/parameters/Period'
         - $ref: '#/components/parameters/Limit'
@@ -619,7 +637,9 @@ components:
     Period:
       name: period
       in: query
-      description: Aggregation window. `day` and `week` are rolling calendar windows in UTC; `all` is all time.
+      description: |
+        Aggregation window, in UTC days, by when the result was submitted. `day`: since 00:00 UTC
+        today. `week`: the last 7 UTC days including today. `all`: all time. Defaults to `all`.
       schema: { $ref: '#/components/schemas/Period' }
     Limit:
       name: limit
@@ -865,20 +885,22 @@ components:
         gameIds: { $ref: '#/components/schemas/GameIdList' }
     GroupTodayEntry:
       type: object
-      required: [gameId, done, membersDone, membersTotal]
+      required: [gameId, done, membersDone, membersTotal, bonusActive]
       properties:
         gameId: { type: string }
         done: { type: boolean, description: Whether the caller has finished today's puzzle. }
         membersDone: { type: integer, minimum: 0 }
         membersTotal: { type: integer, minimum: 1 }
+        bonusActive: { type: boolean, description: Whether the group bonus is currently met for this game (rule is server config). }
 
     # ---- Results --------------------------------------------------------------------------
     CaptureSource:
       type: string
-      enum: [WEB_SHARE, CLIPBOARD, MANUAL, PASTE]
+      enum: [WEB_SHARE, CLIPBOARD, MANUAL, PASTE, SHARE_INTENT]
       description: |
         `WEB_SHARE`: intercepted `navigator.share`. `CLIPBOARD`: intercepted clipboard write.
-        `PASTE`: the user pasted it into the app. `MANUAL`: "I'm done" button, no text.
+        `PASTE`: the user pasted it into the app. `SHARE_INTENT`: received through the OS share
+        sheet (Android share intent). `MANUAL`: "I'm done" button, no text; always unscored.
     SubmitResultRequest:
       type: object
       required: [gameId, text, source, capturedAt]
@@ -905,7 +927,9 @@ components:
         points:
           type: integer
           minimum: 0
-          description: Points awarded for this result (before streak and group bonuses).
+          description: |
+            Points awarded for this result: normalized score (0-100) times the game's weight, before
+            the group bonus (which only applies inside group-scoped boards).
         summary:
           type: string
           description: Short display string such as `3/6` or `1:42`.
@@ -915,20 +939,22 @@ components:
           description: Parsed, game-specific fields (guesses, time, percent, ...). Shape varies by game.
     ResultRejectReason:
       type: string
-      enum: [UNPARSEABLE, WRONG_GAME, WRONG_PUZZLE, ALREADY_SUBMITTED]
+      enum: [UNPARSEABLE, WRONG_GAME, WRONG_PUZZLE]
       description: |
-        `UNPARSEABLE`: text did not match the game's format (stored raw and flagged).
+        `UNPARSEABLE`: text did not match the game's format. Stored raw and flagged with score 0;
+        `accepted` is true unless the backend is configured to reject such text.
         `WRONG_GAME`: text belongs to a different game than `gameId`.
         `WRONG_PUZZLE`: not today's puzzle for this game.
-        `ALREADY_SUBMITTED`: duplicate; the original `score` is returned.
+        (Duplicates are not an error: see `duplicate` on the response.)
     SubmitResultResponse:
       type: object
-      required: [accepted, puzzleId, score, chatUnlocked, reason]
+      required: [accepted, duplicate, puzzleId, score, chatUnlocked, reason]
       properties:
-        accepted: { type: boolean, description: True only for the first accepted submission of a puzzle. }
+        accepted: { type: boolean, description: True when the result is recorded, including a repeat of an earlier submission. }
+        duplicate: { type: boolean, description: True when this puzzle was already submitted; `score` and `puzzleId` are the original's. }
         puzzleId:
           type: [string, 'null']
-          description: Puzzle number or date key parsed from the text; null if unparseable.
+          description: Puzzle number or date key parsed from the text; null if unparseable or MANUAL.
         score:
           oneOf:
             - { $ref: '#/components/schemas/ResultScore' }

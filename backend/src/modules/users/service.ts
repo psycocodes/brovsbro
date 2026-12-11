@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { AppContext } from '../../context.js';
 import { results, users } from '../../db/schema.js';
 import { notFound } from '../../lib/errors.js';
+import { loadStreaks } from '../scoring/streaks.js';
 
 export interface UserProfile {
   id: string;
@@ -15,8 +16,8 @@ export interface UserProfile {
 type UserRow = typeof users.$inferSelect;
 
 /**
- * Builds the public profile. totalPoints is summed from results; streakDays is a placeholder
- * until the streak engine lands (it needs per-game reset rules + the user's timezone).
+ * Builds the public profile. totalPoints is summed from results (base points, no group bonus);
+ * streakDays comes from the streak engine (modules/scoring/streaks.ts).
  */
 export async function toProfile(ctx: AppContext, user: UserRow): Promise<UserProfile> {
   const [{ total }] = (await ctx.db
@@ -28,7 +29,7 @@ export async function toProfile(ctx: AppContext, user: UserRow): Promise<UserPro
     email: user.email,
     displayName: user.displayName,
     timezone: user.timezone,
-    streakDays: 0,
+    streakDays: (await loadStreaks(ctx.db, [user.id], ctx.now())).get(user.id) ?? 0,
     totalPoints: total,
   };
 }
