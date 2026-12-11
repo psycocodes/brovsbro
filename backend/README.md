@@ -54,6 +54,7 @@ src/
   context.ts            AppContext (db, env, email sender, clock) passed to every service
   config/env.ts         validated environment
   config/games.ts       game catalog: ids, URLs, completion signal, reset rule, weight
+  config/scoring.ts     normalisation curves, puzzle epochs, streak/group-bonus/clan rules, policy flags
   db/schema.ts          all tables; client.ts picks PGlite vs node-postgres; migrate.ts
   email/sender.ts       EmailSender interface + console (dev) and in-memory (tests) senders
   lib/                  errors (AppError + uniform error shape), crypto helpers
@@ -66,13 +67,11 @@ To add an area (results, leaderboards, chat, devices): create `src/modules/<area
 
 ## Endpoints
 
-Implemented now: `GET /health`, `POST /auth/start`, `POST /auth/verify`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `GET /games`, `POST /groups`, `POST /groups/join`, `GET /groups`, `GET /groups/{id}`, `PATCH /groups/{id}`, `GET`/`POST /chat/{gameId}/{scope}`, `GET /chat/ws` (WebSocket), `POST /devices`, `GET /join/{code}`.
-
-Spec-only (schema and migrations exist, no handlers yet): `GET /groups/{id}/today`, `GET /groups/{id}/leaderboard`, `POST /results`, `GET /results/today`, `GET /leaderboards/players`, `GET /leaderboards/clans`.
+Implemented now: `GET /health`, `POST /auth/start`, `POST /auth/verify`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `GET /games`, `POST /groups`, `POST /groups/join`, `GET /groups`, `GET /groups/{id}`, `PATCH /groups/{id}`, `GET /groups/{id}/today`, `GET /groups/{id}/leaderboard`, `POST /results`, `GET /results/today`, `GET /leaderboards/players`, `GET /leaderboards/clans`, `GET`/`POST /chat/{gameId}/{scope}`, `GET /chat/ws` (WebSocket), `POST /devices`, `GET /join/{code}`. Nothing is spec-only any more.
 
 ## Chat
 
-**Unlock rule.** Post-game chat for a game opens once the caller has an accepted result (`results.parse_status` of `PARSED` or `MANUAL`; `UNPARSEABLE` does not unlock) for that game on the current game-day. Otherwise REST answers `403 CHAT_LOCKED` and a WebSocket `subscribe` answers an `error` frame with the same code. The check is `hasCompletedToday(ctx, userId, gameId)` in `src/modules/chat/unlock.ts`. **Temporary:** "today" is the current UTC day (`chatDayStart`), and history is cut at the same boundary so rooms roll over daily. The results module must replace this with the real game-day helper (reset rule + user timezone); that one file is the only place to change.
+**Unlock rule.** Post-game chat for a game opens once the caller has an accepted result for that game on the current game-day (the game's reset rule in the user's timezone; see "Results, scoring, streaks and the group bonus"). Unparseable text and `MANUAL` results count while `UNPARSEABLE_COUNTS_AS_DONE` is on (the default), so `POST /results` `chatUnlocked` and chat agree. Otherwise REST answers `403 CHAT_LOCKED` and a WebSocket `subscribe` answers an `error` frame with the same code. The check is `hasCompletedToday(ctx, userId, gameId)` in `src/modules/chat/unlock.ts`, a thin wrapper over the results module's game-day logic; history is cut at the start of the caller's current game-day (`chatDayStart`) so rooms roll over with the game.
 
 **Rooms.** `(gameId, scope, groupId)` per day. `group` rooms need membership (`403 FORBIDDEN` otherwise, same answer for non-existent groups) and the game must be in the group's games (404). `global` rooms are open to everyone who finished that game today. Messages are trimmed, 1 to 500 characters, and each user may post 5 per 10 seconds (`429 RATE_LIMITED` with `Retry-After`; counted in `chat_messages`, so it holds across instances). History pages newest-first; `nextBefore` is the id of the oldest message returned and is passed back as `before`.
 
@@ -109,9 +108,58 @@ Without a result the subscribe frame answers `CHAT_LOCKED`, which is also a fine
 ## Decisions to review
 
 - **Auth:** 6-digit OTP, HMAC-hashed, 10 minute expiry, single use, burned after 5 wrong guesses, max 5 codes per email per 15 minutes (counted in the DB so it works across instances). Sessions are opaque 256-bit tokens, stored as SHA-256, valid 90 days. `POST /auth/start` always returns 204 so it cannot enumerate accounts.
-- **Day boundaries:** the user's IANA `timezone` (set via `PATCH /me`) drives `LOCAL_MIDNIGHT` games; `UTC_AT` games use a fixed UTC time. Not used until results land.
-- **Scoring weights** live in `src/config/games.ts` and are never serialized (`toPublicGame`).
+- **Day boundaries:** see "Results, scoring, streaks and the group bonus" below.
+- **Scoring weights** live in `src/config/games.ts` and are never serialized (`toPublicGame`). Everything else (curves, streak/bonus/clan rules, policy flags) is in `src/config/scoring.ts`.
 - **Games table:** the catalog stays in code (source of truth); the `games` table mirrors ids so foreign keys work, and is upserted on boot.
 - **Realtime chat:** WebSocket at `/chat/ws`, first-frame auth (browsers cannot set headers), REST is the only write path. See "Chat" above and the spec. Chat is gated on `hasCompletedToday` (temporary UTC-day logic until the results module lands).
 - **Not in the handout, added:** `POST /auth/logout`, `GET /groups/{id}`, `PATCH /me` (`displayName`, `timezone`), `GET /join/{code}` preview page (handout section 3), and `platform` on `POST /devices`.
-- **Not decided:** leaving or removing members from a group, group size caps, group bonus definition, streak rules, what an unparseable result does to chat unlock.
+- **Not decided:** leaving or removing members from a group, group size caps. (Group bonus, streak rules and unparseable-result policy now have defaults, see below and the open questions.)
+
+## Results, scoring, streaks and the group bonus
+
+All tunables are in [`src/config/scoring.ts`](src/config/scoring.ts) (curves, epochs, flags, bonus, clans) and `weight` in [`src/config/games.ts`](src/config/games.ts). Nothing here is returned to clients.
+
+**Submitting (`POST /results`).** Clients send the raw share text. The server picks the game's parser from `src/modules/results/parsers/` (one file per game, registry in `index.ts`), which returns the puzzle key, raw score fields and a `normalizedScore` 0..100. `points = round(normalizedScore * game.weight)`. The endpoint answers 200 with `{ accepted, duplicate, puzzleId, score, chatUnlocked, reason }`; only an unknown game or a malformed body is a 400. `source` is one of `WEB_SHARE | CLIPBOARD | MANUAL | PASTE | SHARE_INTENT`.
+
+| Game | Parser | Format status |
+|---|---|---|
+| Wordle | `Wordle 1,234 3/6*` (`X/6`, hard-mode `*`) | Verified format. Epoch #0 = 2021-06-19 verified (#1000 = 2024-03-15). |
+| Connections | `Puzzle #N` + coloured-square rows; mixed row = mistake, 4 mistakes = loss | Format from public reproductions. Epoch #1 = 2023-06-12 verified against dated puzzles (#912 = 2025-12-09, #1048 = 2026-04-24). |
+| Worldle | `#Worldle #N (date) 3/6 (pct%)` | Header from public share output; body (arrows) unverified. Epoch #0 = 2022-01-21 cross-checked only on one third-party page (#1775 = 2026-12-01). |
+| Globle | globe-emoji header with `Mon D, YYYY`, coloured squares or "N tries" | **Unverified**: reconstructed and kept tolerant. No puzzle number; validated by the header date. |
+| NYT Mini | sentence with a clock time (`0:42`, `1:02:03`), optional date (`M/D/YYYY`) | **Unverified** wording; a bare time is accepted when sent for this game. |
+| NYT Crossword | same, needs the word "Crossword" | **Unverified**, same as the Mini. |
+| Krillion, Noillirk, Minellion, Cut the Shape, Poople, Minute Cryptic, neal.fun | generic fallback | Any non-blank text; flat participation score (50). One result per game per game-day. |
+
+Text that is clearly another game's share (for example Wordle text sent as Connections) is rejected with `WRONG_GAME`.
+
+**Game-day and "today's puzzle".** Each result belongs to a *game-day* (`results.game_day`, a calendar date label). `LOCAL_MIDNIGHT` games use the request's optional `timezone`, else the profile timezone (`PATCH /me`), else UTC. `UTC_AT HH:MM` games use the UTC date of `now - HH:MM`. Numbered puzzles are mapped to a date (`PUZZLE_EPOCHS`), dated ones use the printed date; a puzzle within +-1 day of the player's game-day is accepted (timezone skew, `PUZZLE_DAY_TOLERANCE`), anything else is `WRONG_PUZZLE`. An accepted result counts on the puzzle's own date. Games with no puzzle number or date count on the player's game-day. `chatUnlocked` is true when the result's game-day is the player's current one or later.
+
+**Idempotency.** Unique on (user, game, puzzle key). A resubmit returns the original with `accepted: true, duplicate: true`. A placeholder (unparseable or `MANUAL`) never adds to an existing result for the same game-day, and a later parseable result for that game-day replaces the placeholder instead of adding a second one.
+
+**Unparseable text and `MANUAL`** (`UNPARSEABLE_COUNTS_AS_DONE`, default `true`, friend-trust): stored raw with `parse_status` `UNPARSEABLE`/`MANUAL`, 0 points, still accepted, unlock chat, and count for streaks. `accepted: true` with `reason: UNPARSEABLE` for text, `score: null` for `MANUAL`. Flip the flag to reject them instead (`accepted: false`, nothing stored).
+
+**Streaks.** Consecutive game-days with at least one accepted result (any game). Alive if the player played yesterday but not yet today; 0 after a fully missed day. "Today" is the user's own local date. Computed on read from `results` (`modules/scoring/streaks.ts`); `GET /me` and the boards return it as `streakDays`. No points are attached to streaks yet.
+
+**Group bonus** (default rule, isolated in `modules/scoring/groupBonus.ts`, thresholds in config). For a group, game and game-day: if the group has at least 3 members and at least 75% of its current members have an accepted result, each member with a result earns +25% of that result's points. It exists only in group scope: the group leaderboard and the clan board, counting only the group's chosen games. The global player board and `GET /me` use base points. `GET /groups/{id}/today` reports `bonusActive` per game.
+
+**Boards.**
+- `GET /groups/{id}/leaderboard?period=day|week|all`: every member, base + bonus points in the group's games, ties share a rank.
+- `GET /leaderboards/players?period=&limit=&offset=`: players with points in the period, base points, plus `me` (the caller's row anywhere in the ranking, null if unranked).
+- `GET /leaderboards/clans?period=&limit=&offset=`: groups with `isClan`, ranked by the sum of members' group-scope points (`CLANS.aggregate`; set `AVERAGE_PER_MEMBER` to remove the size advantage). Clan `streakDays` = consecutive game-days on which at least half the members played.
+- **Periods are UTC days on the result's submission time**, for every board: `day` = since 00:00 UTC today, `week` = the last 7 UTC days including today, `all` = everything.
+- Boards aggregate in memory (v1 scale). Move to SQL aggregation and a materialised streak table if a board gets large.
+
+## Open questions for Kai
+
+1. **Unparseable text and `MANUAL` unlock chat and keep streaks** (`UNPARSEABLE_COUNTS_AS_DONE`). Friend-trust default; is that acceptable, or should unparseable text be rejected?
+2. **Group bonus definition.** Defaulted to: group of at least 3, at least 75% of current members with a result for the same game and game-day, +25% on those results, group scope only. Right threshold, right base (per game vs any game), and should it apply to the global board?
+3. **Clan aggregate.** Sum favours big groups; per-member average is the alternative (`CLANS.aggregate`). Group size caps would also blunt it.
+4. **Streak rules.** Any accepted result on a day counts, regardless of game. Should it require specific games, or give bonus points for long streaks?
+5. **Per-game weights** are all 1 and the curves are first guesses; the dev owns real values. NYT Crossword difficulty varies by weekday and has one curve.
+6. **Unverified formats.** Globle, NYT Mini and NYT Crossword share text, Worldle's emoji body, and the whole Krillion/Noillirk/Minellion/Cut the Shape/Poople/Minute Cryptic family are guesses or generic until someone pastes real share text. Worldle's epoch rests on one third-party page.
+7. **Reset rules for the NYT crosswords.** Reporting says the Mini rolls over at 10pm US Eastern on weekdays (not local midnight), but `ResetRule` only has `LOCAL_MIDNIGHT | UTC_AT`; both are `LOCAL_MIDNIGHT` for now. They also only validate a puzzle when the text carries a date.
+8. **Replays.** The +-1 day tolerance lets a player submit yesterday's puzzle and fill yesterday's streak day retroactively. Set `PUZZLE_DAY_TOLERANCE` to 0 to forbid, at the cost of skewed-timezone false rejects.
+9. **Group bonus uses current membership**, not membership at play time.
+10. **`duplicate`/`ALREADY_SUBMITTED`.** The spec used to return `accepted: false, reason: ALREADY_SUBMITTED` for duplicates; it is now `accepted: true, duplicate: true` and the reason was removed. Android should be told.
+11. **Board windows** use submission time in UTC; a player in a far-east timezone can see an early-morning result count toward the previous UTC day.
