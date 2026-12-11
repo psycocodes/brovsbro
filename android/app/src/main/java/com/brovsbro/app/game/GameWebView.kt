@@ -1,23 +1,54 @@
 package com.brovsbro.app.game
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.net.http.SslError
 import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.brovsbro.app.data.model.CapturedResult
+import com.brovsbro.app.ui.components.PlaceholderNote
 
 /**
  * Hosts a third-party daily game and reports the share text when the player taps Share.
+ *
+ * Behaviour:
+ * - System back walks the WebView history first (see [GameWebViewState.canGoBack]).
+ * - A progress bar shows while loading; a main-frame load failure shows an error with Retry.
+ * - Cookies and DOM storage persist across launches (game progress, NYT logins); cookies are
+ *   flushed to disk on pause/dispose.
+ * - Main-frame navigations to a different site than [url] open in a Custom Tab
+ *   ([GameNavigationPolicy]). Server redirects during the first load stay in the WebView, so a
+ *   game that moved domains still loads.
  *
  * Known limits (see docs/research/web-end.md):
  * - Google Sign-In is blocked inside WebViews; games needing a login (NYT accounts,
@@ -32,6 +63,7 @@ fun GameWebView(
     url: String,
     onResultCaptured: (CapturedResult) -> Unit,
     modifier: Modifier = Modifier,
+    state: GameWebViewState = remember(gameId) { GameWebViewState() },
 ) {
     val context = LocalContext.current
     val latestOnResult = rememberUpdatedState(onResultCaptured)
@@ -43,6 +75,10 @@ fun GameWebView(
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true // games keep streaks/state in localStorage
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            // Persist logins/progress; third-party cookies because NYT spreads its session across hosts.
+            CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
             addJavascriptInterface(bridge, ShareHookScript.BRIDGE_NAME)
@@ -51,25 +87,120 @@ fun GameWebView(
                 WebViewCompat.addDocumentStartJavaScript(this, ShareHookScript.source, setOf("*"))
             }
 
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView, newProgress: Int) {
+                    state.progress = newProgress
+                }
+            }
+
             webViewClient = object : WebViewClient() {
-                // Keep game navigation inside the WebView.
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = false
+                private var firstLoadFinished = false
+
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (!request.isForMainFrame) return false
+                    // Let the very first load follow server redirects, even to another domain.
+                    if (request.isRedirect && !firstLoadFinished) return false
+                    return when (GameNavigationPolicy.decide(url, request.url.toString())) {
+                        GameNavigationPolicy.Decision.STAY -> false
+                        GameNavigationPolicy.Decision.OPEN_EXTERNAL -> {
+                            ExternalBrowser.open(view.context, request.url.toString())
+                            true
+                        }
+                        GameNavigationPolicy.Decision.BLOCK -> true
+                    }
+                }
+
+                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                    state.error = null
+                    state.canGoBack = view.canGoBack()
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                    state.canGoBack = view.canGoBack()
+                }
 
                 override fun onPageFinished(view: WebView, url: String?) {
+                    firstLoadFinished = true
+                    state.canGoBack = view.canGoBack()
                     // Fallback for old WebView builds: inject after load (idempotent script).
                     if (!documentStartSupported) view.evaluateJavascript(ShareHookScript.source, null)
                 }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (!request.isForMainFrame) return
+                    state.error = GameLoadError(
+                        url = request.url.toString(),
+                        offline = error.errorCode in OFFLINE_ERROR_CODES,
+                        description = error.description?.toString(),
+                    )
+                }
+
+                override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                    handler.cancel() // never proceed past a bad certificate
+                    state.error = GameLoadError(error.url, offline = false, description = "Secure connection failed")
+                }
             }
+
+            state.attach(this, url)
             loadUrl(url)
         }
     }
 
+    BackHandler(enabled = state.canGoBack) { state.goBack() }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        CookieManager.getInstance().flush()
+        webView.onPause()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { webView.onResume() }
+
     DisposableEffect(webView) {
         onDispose {
+            CookieManager.getInstance().flush()
+            state.detach()
             webView.stopLoading()
             webView.destroy()
         }
     }
 
-    AndroidView(factory = { webView }, modifier = modifier)
+    Box(modifier) {
+        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+
+        if (state.isLoading) {
+            LinearProgressIndicator(
+                progress = { state.progress / 100f },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        state.error?.let { error ->
+            LoadErrorOverlay(error = error, onRetry = state::reload)
+        }
+    }
 }
+
+@Composable
+private fun LoadErrorOverlay(error: GameLoadError, onRetry: () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            PlaceholderNote("load error visuals pending design")
+            Text(
+                if (error.offline) "Can't reach the game. Check your connection." else "The game didn't load.",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            error.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            Button(onClick = onRetry) { Text("Retry") }
+        }
+    }
+}
+
+private val OFFLINE_ERROR_CODES = setOf(
+    WebViewClient.ERROR_HOST_LOOKUP,
+    WebViewClient.ERROR_CONNECT,
+    WebViewClient.ERROR_TIMEOUT,
+    WebViewClient.ERROR_IO,
+)
