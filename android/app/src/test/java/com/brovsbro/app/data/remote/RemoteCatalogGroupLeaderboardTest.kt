@@ -40,7 +40,7 @@ class RemoteCatalogGroupLeaderboardTest {
 
     private val groupJson = """{"id":"$g","name":"Hostel","memberCount":1,"gameIds":["wordle"],"isClan":false,
         "inviteCode":"K7M2QX9A","createdBy":"$me","createdAt":"2026-12-01T00:00:00Z",
-        "members":[{"userId":"$me","displayName":"aarav","isCreator":true,"joinedAt":"2026-12-01T00:00:00Z"}]}"""
+        "members":[{"userId":"$me","displayName":"aarav","isCreator":true,"joinedAt":"2026-12-01T00:00:00Z","doneToday":2}]}"""
 
     // ---- games -------------------------------------------------------------------------------
 
@@ -101,6 +101,16 @@ class RemoteCatalogGroupLeaderboardTest {
     }
 
     @Test
+    fun `leave posts to the leave endpoint and accepts 204`() = runBlocking {
+        val groups = RemoteGroupRepository(rig.api, auth)
+        rig.noContent()
+        groups.leave(g)
+        val req = rig.request()
+        assertEquals("POST", req.method)
+        assertEquals("/groups/$g/leave", req.url.encodedPath)
+    }
+
+    @Test
     fun `group validation and errors`() = runBlocking {
         val groups = RemoteGroupRepository(rig.api, auth)
         expectThrows<GroupException.InvalidName> { groups.create("   ", listOf("wordle")) }
@@ -114,8 +124,10 @@ class RemoteCatalogGroupLeaderboardTest {
         expectThrows<GroupException.NotCreator> { groups.update(g, isClan = true) }
         rig.apiError(404, "NOT_FOUND")
         expectThrows<GroupException.NotFound> { groups.detail(g) }
-        // The contract has no leave endpoint yet.
-        expectThrows<GroupException.Unsupported> { groups.leave(g) }
+        rig.apiError(404, "NOT_FOUND")
+        expectThrows<GroupException.NotFound> { groups.leave(g) }
+        rig.apiError(403, "FORBIDDEN")
+        expectThrows<GroupException.CreatorCannotLeave> { groups.leave(g) }
         Unit
     }
 

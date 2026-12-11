@@ -56,6 +56,10 @@ interface BroVsBroApi {
     @PATCH("groups/{id}")
     suspend fun updateGroup(@Path("id") id: String, @Body body: UpdateGroupRequest): GroupDto
 
+    /** 204 with no body. */
+    @POST("groups/{id}/leave")
+    suspend fun leaveGroup(@Path("id") id: String)
+
     @GET("groups/{id}/today")
     suspend fun getGroupToday(@Path("id") id: String): List<GroupTodayEntryDto>
 

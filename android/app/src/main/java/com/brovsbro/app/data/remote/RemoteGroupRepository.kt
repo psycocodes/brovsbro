@@ -52,9 +52,9 @@ class RemoteGroupRepository(
         return call(GroupOp.UPDATE) { api.updateGroup(groupId, body) }.toDomain(myId())
     }
 
-    /** The contract has no leave endpoint yet (README: "leaving or removing members: not decided"). */
+    /** `POST /groups/{id}/leave` (204). */
     override suspend fun leave(groupId: String) {
-        throw GroupException.Unsupported()
+        call(GroupOp.LEAVE) { api.leaveGroup(groupId) }
     }
 
     private suspend fun <T> call(op: GroupOp, block: suspend () -> T): T = try {

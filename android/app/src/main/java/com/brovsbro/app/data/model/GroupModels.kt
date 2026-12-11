@@ -9,7 +9,7 @@ package com.brovsbro.app.data.model
 data class GroupMember(
     val userId: String,
     val displayName: String,
-    /** Games of the group this member has finished today; null when the backend does not report it (the contract has no such field yet). */
+    /** Games of the group this member has finished today. The real API always sends it; null (hidden in the UI) only if a source cannot tell. */
     val doneToday: Int?,
     val isCreator: Boolean,
     val isMe: Boolean,
@@ -50,8 +50,6 @@ sealed class GroupException(message: String) : Exception(message) {
     class NotCreator : GroupException("Only the group creator can do that")
     class CreatorCannotLeave : GroupException("The creator cannot leave the group")
     class NotFound : GroupException("Group not found")
-    /** The contract has no endpoint for this yet (leaving a group). */
-    class Unsupported : GroupException("Not available yet")
 
     class Network : GroupException("Network error")
 }
