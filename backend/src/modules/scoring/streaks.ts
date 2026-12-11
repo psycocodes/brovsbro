@@ -1,4 +1,5 @@
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
+import { UNPARSEABLE_COUNTS_AS_DONE } from '../../config/scoring.js';
 import type { Db } from '../../db/client.js';
 import { results, users } from '../../db/schema.js';
 import { addDays, localDate } from '../../lib/time.js';
@@ -37,7 +38,12 @@ export async function loadStreaks(db: Db, userIds: string[], now: Date): Promise
     db
       .selectDistinct({ userId: results.userId, gameDay: results.gameDay })
       .from(results)
-      .where(inArray(results.userId, userIds)),
+      .where(
+        and(
+          inArray(results.userId, userIds),
+          UNPARSEABLE_COUNTS_AS_DONE ? undefined : eq(results.parseStatus, 'PARSED'),
+        ),
+      ),
   ]);
   const days = new Map<string, string[]>();
   for (const r of dayRows) days.set(r.userId, [...(days.get(r.userId) ?? []), r.gameDay]);

@@ -56,6 +56,37 @@ export function gameDayFor(rule: ResetRule, now: Date, tz: string | null | undef
   return utcDate(new Date(now.getTime() - offsetMs));
 }
 
+/** Offset of `tz` from UTC at `instant`, in ms (local wall clock read as UTC, minus the instant). */
+function tzOffsetMs(instant: Date, tz: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(instant);
+  const n = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const asUtc = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
+  return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
+}
+
+/** The instant local midnight starts on calendar date `iso` in `tz` (UTC midnight if tz is unknown). */
+export function startOfLocalDay(iso: string, tz: string | null | undefined): Date {
+  const guess = Date.parse(`${iso}T00:00:00Z`);
+  if (!tz || !isTimeZone(tz)) return new Date(guess);
+  const first = guess - tzOffsetMs(new Date(guess), tz);
+  return new Date(guess - tzOffsetMs(new Date(first), tz));
+}
+
+/** The instant game-day `day` began for a game's reset rule (inverse of gameDayFor). */
+export function gameDayStart(rule: ResetRule, day: string, tz: string | null | undefined): Date {
+  if (rule.type === 'LOCAL_MIDNIGHT') return startOfLocalDay(day, tz);
+  return new Date(Date.parse(`${day}T${rule.time}:00Z`));
+}
+
 /** Start (00:00 UTC) of the UTC day containing `d`. */
 export function startOfUtcDay(d: Date): Date {
   return new Date(Date.parse(`${utcDate(d)}T00:00:00Z`));

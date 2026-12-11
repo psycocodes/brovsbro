@@ -29,16 +29,17 @@ const room = (game: string, scope: string, gid?: string) =>
   `/chat/${game}/${scope}${gid ? `?groupId=${gid}` : ''}`;
 
 describe('unlock rule', () => {
-  it('hasCompletedToday: accepted results only, current day only', async () => {
+  it('hasCompletedToday: recorded results only, current game-day only', async () => {
     const dave = await t.login('dave@example.com');
-    expect(await hasCompletedToday(ctx(), dave.user.id, 'wordle')).toBe(false);
-    await t.seedResult(dave.user.id, 'wordle', { status: 'UNPARSEABLE' });
     expect(await hasCompletedToday(ctx(), dave.user.id, 'wordle')).toBe(false);
     await t.seedResult(dave.user.id, 'wordle', { submittedAt: new Date('2026-12-10T23:59:00Z') });
     expect(await hasCompletedToday(ctx(), dave.user.id, 'wordle')).toBe(false);
-    await t.seedResult(dave.user.id, 'wordle', { status: 'MANUAL' });
+    // Unparseable text and MANUAL unlock too (UNPARSEABLE_COUNTS_AS_DONE, the friend-trust default).
+    await t.seedResult(dave.user.id, 'wordle', { status: 'UNPARSEABLE' });
     expect(await hasCompletedToday(ctx(), dave.user.id, 'wordle')).toBe(true);
     expect(await hasCompletedToday(ctx(), dave.user.id, 'globle')).toBe(false);
+    await t.seedResult(dave.user.id, 'globle', { status: 'MANUAL' });
+    expect(await hasCompletedToday(ctx(), dave.user.id, 'globle')).toBe(true);
   });
 
   it('returns 403 CHAT_LOCKED for read and write when the game is not finished', async () => {

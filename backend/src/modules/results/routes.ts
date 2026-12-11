@@ -23,7 +23,14 @@ export function registerResultRoutes(app: FastifyInstance, { ctx, requireAuth }:
 
   app.post('/results', auth, async (req) => {
     const body = parse(submitBody, req.body);
-    return submitResult(ctx, currentAuth(req).user, body);
+    const user = currentAuth(req).user;
+    const res = await submitResult(ctx, user, body);
+    // Tell the user's open chat sockets that this game's rooms just opened. Best effort: the
+    // result is already stored, so a failed push must not fail the request.
+    if (res.accepted && !res.duplicate && res.chatUnlocked) {
+      await app.chat.notifyChatUnlocked(user.id, body.gameId).catch((err: unknown) => req.log.warn({ err }, 'chat unlock push failed'));
+    }
+    return res;
   });
 
   app.get('/results/today', auth, async (req) => {

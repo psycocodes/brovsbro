@@ -11,7 +11,11 @@ import { GROUP_BONUS } from '../../config/scoring.js';
  *
  * "Members" means the group's current members (not membership at the time of play).
  */
-export type BonusConfig = typeof GROUP_BONUS;
+export interface BonusConfig {
+  minMembers: number;
+  minFraction: number;
+  bonusPercent: number;
+}
 
 export interface BonusResult {
   userId: string;

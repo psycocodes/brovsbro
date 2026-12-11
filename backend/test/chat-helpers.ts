@@ -88,6 +88,7 @@ export async function createChatTestApp(
         userId,
         gameId,
         puzzleKey: opts.puzzleKey ?? `p-${Math.random().toString(36).slice(2)}`,
+        gameDay: (opts.submittedAt ?? new Date(nowMs)).toISOString().slice(0, 10),
         source: 'PASTE',
         parseStatus: opts.status ?? 'PARSED',
         rawText: 'seeded',

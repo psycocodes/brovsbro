@@ -4,7 +4,7 @@ import { isGameId } from '../../config/games.js';
 import type { AppContext } from '../../context.js';
 import { chatMessages, groupGames, groupMembers, users } from '../../db/schema.js';
 import { AppError, forbidden, notFound } from '../../lib/errors.js';
-import { chatDayStart, hasCompletedToday } from './unlock.js';
+import { chatDayStartFor, hasCompletedToday } from './unlock.js';
 
 /** Max characters in one message (after trimming). */
 export const MAX_MESSAGE_LENGTH = 500;
@@ -109,7 +109,7 @@ export async function listMessages(
     .where(
       and(
         roomFilter(room),
-        gte(chatMessages.createdAt, chatDayStart(ctx.now())),
+        gte(chatMessages.createdAt, await chatDayStartFor(ctx, userId, room.gameId)),
         opts.before ? lt(chatMessages.id, Number(opts.before)) : undefined,
       ),
     )
