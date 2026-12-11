@@ -11,6 +11,11 @@ const schema = z.object({
   AUTH_SECRET: z.string().min(8).default('dev-only-change-me'),
   EMAIL_PROVIDER: z.enum(['console']).default('console'),
   CORS_ORIGINS: z.string().default('*'),
+  /** Web app base URL; target of the browser fallback link on /join/{code}. http(s) only. */
+  WEB_APP_URL: z
+    .url()
+    .refine((u) => /^https?:\/\//i.test(u), 'must be an http(s) URL')
+    .default('http://localhost:5173'),
 });
 
 export type Env = z.infer<typeof schema>;
