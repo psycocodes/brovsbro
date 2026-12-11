@@ -73,12 +73,23 @@ export function todayFor(gameId: string, now: Date, tz: string | null | undefine
   return gameDayFor(game.resetRule, now, tz);
 }
 
-/** Has the user got a recorded result counting for `today` (or one day ahead) of this game? */
+/**
+ * Has the user got a recorded result counting for `today` (or one day ahead) of this game? This is
+ * the chat unlock rule. Unparseable and MANUAL rows count only while UNPARSEABLE_COUNTS_AS_DONE
+ * is on (when it is off none are created, but older rows must stop counting too).
+ */
 export async function hasResultFor(db: Db, userId: string, gameId: string, today: string): Promise<boolean> {
   const [row] = await db
     .select({ id: results.id })
     .from(results)
-    .where(and(eq(results.userId, userId), eq(results.gameId, gameId), gte(results.gameDay, today)))
+    .where(
+      and(
+        eq(results.userId, userId),
+        eq(results.gameId, gameId),
+        gte(results.gameDay, today),
+        UNPARSEABLE_COUNTS_AS_DONE ? undefined : eq(results.parseStatus, 'PARSED'),
+      ),
+    )
     .limit(1);
   return !!row;
 }

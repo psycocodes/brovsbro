@@ -85,7 +85,7 @@ Implemented now: `GET /health`, `POST /auth/start`, `POST /auth/verify`, `POST /
 
 Fan-out goes through the `PubSub` interface (`src/modules/chat/pubsub.ts`). The default `InProcessPubSub` only reaches sockets on the same instance; to run several instances, implement `PubSub` on Postgres LISTEN/NOTIFY or Redis and pass it as `buildApp({ chat: { pubsub } })`.
 
-**Try it locally** (after `npm run dev`, logging in as in "Run it" to get `$TOKEN`). There are no results yet, so seed one to unlock a game; with the embedded DB, stop the server and use any Postgres client, or temporarily `insert` through a script. For a quick look at the protocol with `ws` (already a dev dependency):
+**Try it locally** (after `npm run dev`, logging in as in "Run it" to get `$TOKEN`). Unlock a game first by submitting a result (`POST /results` with `{"gameId":"krillion","text":"done","source":"MANUAL","capturedAt":0}` works for any game). For a quick look at the protocol with `ws` (already a dev dependency):
 
 ```bash
 node -e "
