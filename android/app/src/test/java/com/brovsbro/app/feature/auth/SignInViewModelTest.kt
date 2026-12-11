@@ -130,6 +130,31 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun `rate limit on start surfaces the wait and clears when typing`() = runTest {
+        val vm = vm(RejectingCodeAuth(startFails = true, startFailure = AuthException.RateLimited(600)))
+        vm.onEmailChange("a@b.co")
+        vm.submitEmail()
+        advanceUntilIdle()
+
+        val s = vm.state.value
+        assertEquals(SignInStep.EMAIL, s.step)
+        assertEquals(SignInError.RATE_LIMITED, s.error)
+        assertEquals(600, s.retryAfterSeconds)
+
+        vm.onEmailChange("a@b.com")
+        assertNull(vm.state.value.error)
+        assertNull(vm.state.value.retryAfterSeconds)
+    }
+
+    @Test
+    fun `rate limit message rounds the wait up to minutes`() {
+        assertEquals("Too many codes requested. Try again in 10 min", SignInError.RATE_LIMITED.message(600))
+        assertEquals("Too many codes requested. Try again in 1 min", SignInError.RATE_LIMITED.message(30))
+        assertEquals("Too many codes requested. Try again in 2 min", SignInError.RATE_LIMITED.message(61))
+        assertEquals("Too many codes requested. Try again in a few minutes.", SignInError.RATE_LIMITED.message(null))
+    }
+
+    @Test
     fun `resend is blocked during cooldown and allowed after`() = runTest {
         val vm = vm(cooldown = 3)
         goToCodeStep(vm)
@@ -178,11 +203,14 @@ class SignInViewModelTest {
     }
 
     /** Auth double with scripted failures; no latency. */
-    private class RejectingCodeAuth(private val startFails: Boolean = false) : AuthRepository {
+    private class RejectingCodeAuth(
+        private val startFails: Boolean = false,
+        private val startFailure: AuthException = AuthException.Network(),
+    ) : AuthRepository {
         override val session: StateFlow<Session?> = MutableStateFlow(null)
         override val sessionRestored: StateFlow<Boolean> = MutableStateFlow(true)
         override suspend fun startSignIn(email: String) {
-            if (startFails) throw AuthException.Network()
+            if (startFails) throw startFailure
         }
         override suspend fun verify(email: String, code: String) = throw AuthException.InvalidCode()
         override suspend fun signOut() = Unit

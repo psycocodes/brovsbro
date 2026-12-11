@@ -70,7 +70,7 @@ internal fun SignInContent(
                 SignInStep.CODE -> CodeStep(state, onCodeChange, onSubmitCode, onResend, onChangeEmail)
             }
             state.error?.let {
-                Text(it.message(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Text(it.message(state.retryAfterSeconds), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             if (state.isLoading) CircularProgressIndicator()
             PlaceholderNote("sign-in layout and copy are unstyled until the design spec lands")
@@ -131,9 +131,16 @@ private fun CodeStep(
     TextButton(onClick = onChangeEmail, enabled = !state.isLoading) { Text("Use a different email") }
 }
 
-private fun SignInError.message(): String = when (this) {
+internal fun SignInError.message(retryAfterSeconds: Int? = null): String = when (this) {
     SignInError.INVALID_EMAIL -> "That doesn't look like a valid email."
     SignInError.INVALID_CODE -> "That code didn't work. Check it and try again."
+    SignInError.RATE_LIMITED ->
+        if (retryAfterSeconds != null && retryAfterSeconds > 0) {
+            // Round up: "in 1 min" for 30 s is honest, "in 0 min" is not.
+            "Too many codes requested. Try again in ${(retryAfterSeconds + 59) / 60} min"
+        } else {
+            "Too many codes requested. Try again in a few minutes."
+        }
     SignInError.NETWORK -> "Can't reach the server. Check your connection and try again."
     SignInError.UNKNOWN -> "Something went wrong. Try again."
 }
