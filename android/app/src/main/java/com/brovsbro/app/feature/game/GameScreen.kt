@@ -6,6 +6,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.brovsbro.app.game.ExternalBrowser
+import com.brovsbro.app.game.GameWebViewState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -72,6 +85,11 @@ fun GameScreen(gameId: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
     val game by vm.game.collectAsStateWithLifecycle()
     val done by vm.done.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
+    val webState = remember(gameId) { GameWebViewState() }
+    var menuOpen by remember { mutableStateOf(false) }
+    var showShareBackHint by remember { mutableStateOf(false) }
+
     ScreenScaffold(
         title = game?.name ?: "",
         onBack = onBack,
@@ -79,10 +97,34 @@ fun GameScreen(gameId: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
             if (!done && game?.completion == CompletionSignal.MANUAL) {
                 TextButton(onClick = vm::markDoneManually) { Text("I'm done") }
             }
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = "More")
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Reload") },
+                    enabled = game != null,
+                    onClick = {
+                        menuOpen = false
+                        webState.reload()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Open in browser") },
+                    enabled = game != null,
+                    onClick = {
+                        menuOpen = false
+                        game?.let {
+                            if (ExternalBrowser.open(context, it.url)) showShareBackHint = true
+                        }
+                    },
+                )
+            }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).navigationBarsPadding()) {
             if (done) DoneBanner(onOpenChat)
+            if (showShareBackHint && !done) ShareBackHint(onDismiss = { showShareBackHint = false })
             val current = game
             if (current == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -92,6 +134,7 @@ fun GameScreen(gameId: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
                     url = current.url,
                     onResultCaptured = vm::onResultCaptured,
                     modifier = Modifier.fillMaxSize(),
+                    state = webState,
                 )
             }
         }
@@ -104,6 +147,21 @@ private fun DoneBanner(onOpenChat: () -> Unit) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text("Result captured. Chat unlocked.", style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = onOpenChat) { Text("Open chat") }
+        }
+    }
+}
+
+@Composable
+private fun ShareBackHint(onDismiss: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // PLACEHOLDER styling until there is a design spec.
+            Text(
+                "When you finish, tap the game's Share button and choose Bro vs Bro.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onDismiss) { Text("Got it") }
         }
     }
 }
