@@ -44,7 +44,7 @@ describe('api/openapi.yaml', () => {
       for (const [method, p] of implemented) {
         const url = p.replace(/\{[^}]+\}/g, '00000000-0000-0000-0000-000000000000');
         const res = await t.app.inject({ method: method as 'GET', url });
-        const body = res.body ? JSON.parse(res.body) : {};
+        const body = res.headers['content-type']?.toString().includes('json') ? JSON.parse(res.body) : {};
         const routeMissing = res.statusCode === 404 && String(body?.error?.message).startsWith('Route ');
         expect(routeMissing, `${method} ${p} is documented as implemented but not registered`).toBe(false);
       }
@@ -54,7 +54,7 @@ describe('api/openapi.yaml', () => {
           if (item[m]!['x-status'] !== 'spec-only') continue;
           const url = p.replace(/\{[^}]+\}/g, '00000000-0000-0000-0000-000000000000');
           const res = await t.app.inject({ method: m.toUpperCase() as 'GET', url });
-          const body = res.body ? JSON.parse(res.body) : {};
+          const body = res.headers['content-type']?.toString().includes('json') ? JSON.parse(res.body) : {};
           const routeMissing = res.statusCode === 404 && String(body?.error?.message).startsWith('Route ');
           expect(routeMissing, `${m} ${p} is marked spec-only but is registered`).toBe(true);
         }
