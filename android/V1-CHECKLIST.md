@@ -13,10 +13,10 @@ Status keys: `[x]` done · `[~]` in progress · `[ ]` open · **BLOCKED(@owner)*
 Each item ships with an in-memory fake behind a repository interface, so the backend can replace it one endpoint at a time.
 
 ### Auth and session
-- [~] `AuthRepository` (start → verify OTP → session; sign out), fake accepts any 6-digit code
-- [~] Session persisted (DataStore) so relaunch skips sign-in; start destination follows session
-- [~] Two-step sign-in screen: email → code, with resend and error states
-- [~] Profile screen: display name, streak, total points, sign out
+- [x] `AuthRepository` (start → verify OTP → session; sign out), fake accepts any 6-digit code
+- [x] Session persisted (DataStore) so relaunch skips sign-in; start destination follows session
+- [x] Two-step sign-in screen: email → code, with resend and error states
+- [x] Profile screen: display name, streak, total points, sign out
 
 ### Result capture outside the WebView
 - [~] Android share target: `ACTION_SEND text/plain` opens the app with the shared text
@@ -31,10 +31,10 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 - [~] External links (outside the game's host) open in a Custom Tab, not inside the game
 
 ### Groups and clans
-- [ ] Create group: name + pick games (creator chooses)
-- [ ] Join group by invite code; share invite via the Android share sheet
-- [ ] Group detail: members, today's progress per game ("4/6 done", drives the group bonus UI), group leaderboard
-- [ ] Clan toggle (appear on the global board as a clan); creator-only game list edit
+- [~] Create group: name + pick games (creator chooses)
+- [~] Join group by invite code; share invite via the Android share sheet
+- [~] Group detail: members, today's progress per game ("4/6 done", drives the group bonus UI), group leaderboard
+- [~] Clan toggle (appear on the global board as a clan); creator-only game list edit
 
 ### Leaderboards and streaks
 - [ ] Period tabs: day / week / all
@@ -42,7 +42,7 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 - [ ] Highlight the current user's row; show streak days
 
 ### Today screen
-- [ ] Today = games from all my groups, with done state, my streak, and group progress per game
+- [~] Today = games from all my groups, with done state, my streak, and group progress per game
 
 ### Post-game chat
 - [ ] `ChatRepository` with a message `Flow` (fake simulates incoming messages)
@@ -52,6 +52,8 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 ### Quality
 - [ ] ViewModel unit tests (`kotlinx-coroutines-test`) for each screen with state
 - [ ] Lint clean (`./gradlew lintDebug`) and wired into CI
+- [ ] Session token excluded from cloud backup (`allowBackup` rules) or moved to Keystore-backed storage
+- [ ] Platform splash screen (`core-splashscreen`) to cover session restore
 - [ ] Every screen has a loading, empty and error state
 
 ## 2. Backend (proposal built by Letsbecool + Claude; @Kai to review)
