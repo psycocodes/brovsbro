@@ -62,13 +62,13 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests. @Kai to review the stack and contract.
 
 ### Backend
-- [~] Scaffold, `backend/api/openapi.yaml` (full contract), DB schema, OTP auth, `/me`, `/games`, groups
-- [ ] Results: accept `source` values `WEB_SHARE | CLIPBOARD | MANUAL | PASTE | SHARE_INTENT` (Android sends all five)
-- [ ] Results: per-game share-text parsers, today's-puzzle validation, idempotency, scoring with config weights
-- [ ] Streaks, group bonus (rule is configurable; **@Kai** to define "most of a group plays at once"), per-game `resetRule`
-- [ ] Leaderboards: players / clans / group × day / week / all
-- [ ] Chat: REST history + WebSocket, unlock only after an accepted result
-- [ ] `/join/:code` invite page with `og:` tags
+- [x] Scaffold, `backend/api/openapi.yaml` (full contract), DB schema, OTP auth, `/me`, `/games`, groups (31 tests)
+- [~] Results: accept `source` values `WEB_SHARE | CLIPBOARD | MANUAL | PASTE | SHARE_INTENT` (Android sends all five)
+- [~] Results: per-game share-text parsers, today's-puzzle validation, idempotency, scoring with config weights
+- [~] Streaks, group bonus (rule is configurable; **@Kai** to define "most of a group plays at once"), per-game `resetRule`
+- [~] Leaderboards: players / clans / group × day / week / all
+- [~] Chat: REST history + WebSocket, unlock only after an accepted result; `POST /devices` (no sending yet)
+- [~] `/join/:code` invite page with `og:` tags
 - [ ] **BLOCKED(owner)** Real email provider for OTP (needs an account + API key)
 - [ ] **BLOCKED(owner)** Hosting + managed Postgres (Railway / Render?)
 - [ ] **BLOCKED(owner)** Push: Firebase project for FCM; `POST /devices` + sends
