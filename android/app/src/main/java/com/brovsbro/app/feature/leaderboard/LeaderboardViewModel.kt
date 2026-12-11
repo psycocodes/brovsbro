@@ -167,9 +167,9 @@ class LeaderboardViewModel(
         return when (tab) {
             LeaderboardTab.PLAYERS -> board.players(period).toRows(myId)
             LeaderboardTab.CLANS -> {
-                val mine = publishGroups().map { it.id }.toSet()
-                val rows = board.clans(period).entries.map { it.toRow(isMine = it.groupId in mine) }
-                rows to rows.firstOrNull { it.isMine }
+                publishGroups()
+                val clans = board.clans(period)
+                clans.entries.map { it.toRow(isMine = it.isMine) } to clans.me?.toRow(isMine = true)
             }
             LeaderboardTab.MY_GROUP -> {
                 publishGroups()

@@ -21,6 +21,9 @@ sealed class AuthException(message: String) : Exception(message) {
     class InvalidCode : AuthException("Invalid or expired code")
     class InvalidDisplayName : AuthException("Display name must be 1-$MAX_DISPLAY_NAME_LENGTH characters")
     class NotSignedIn : AuthException("Not signed in")
+    /** 429 `RATE_LIMITED` (e.g. more than 5 login codes per 15 minutes). */
+    class RateLimited(val retryAfterSeconds: Int? = null) : AuthException("Too many attempts")
+
     class Network : AuthException("Network error")
 }
 

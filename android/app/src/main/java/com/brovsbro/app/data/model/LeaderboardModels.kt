@@ -2,7 +2,7 @@ package com.brovsbro.app.data.model
 
 /**
  * Leaderboard models, following `backend/api/openapi.yaml`: `Period`, `PlayerLeaderboard`
- * (`{period, entries, me}`), `ClanLeaderboard` (`{period, entries}`). Points and streaks are
+ * (`{period, entries, me}`), `ClanLeaderboard` (`{period, entries, me}`). Points and streaks are
  * computed by the backend; the client only displays them.
  */
 
@@ -35,12 +35,15 @@ data class ClanLeaderboardEntry(
     val memberCount: Int,
     val points: Int,
     val streakDays: Int,
+    /** I am a current member of this clan (backend-computed). */
+    val isMine: Boolean = false,
 )
 
-/** No `me` in the contract: the client marks the clans of groups I am in by [ClanLeaderboardEntry.groupId]. */
+/** [me] is my best-ranked clan with its real rank even when outside [entries]; null if I am in no clan. */
 data class ClanLeaderboard(
     val period: Period,
     val entries: List<ClanLeaderboardEntry>,
+    val me: ClanLeaderboardEntry? = null,
 )
 
 /** Typed leaderboard failures; real API repos map HTTP errors onto these. */

@@ -68,4 +68,7 @@ interface ResultRepository {
 
     /** Sends the captured share text to the backend, which parses and scores it. */
     suspend fun submit(result: CapturedResult)
+
+    /** Re-reads [completedToday] from the backend (`GET /results/today`). No-op for in-memory fakes; never throws. */
+    suspend fun refresh() {}
 }
