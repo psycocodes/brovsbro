@@ -2,17 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { RouteDeps } from '../../context.js';
 import { parse } from '../../lib/errors.js';
+import { isTimeZone } from '../../lib/time.js';
 import { currentAuth } from '../../plugins/auth.js';
 import { toProfile, updateProfile } from './service.js';
-
-const isTimeZone = (tz: string) => {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 const patchBody = z
   .object({
