@@ -19,16 +19,16 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 - [x] Profile screen: display name, streak, total points, sign out
 
 ### Result capture outside the WebView
-- [~] Android share target: `ACTION_SEND text/plain` opens the app with the shared text
-- [~] "Paste result" flow from the clipboard (same intake screen as the share target)
-- [~] `ShareTextGameMatcher`: guess which game a share text belongs to (unit tested per game); ask the user when unsure
-- [~] "Open in browser" (Custom Tab) on the game screen for games the WebView can't handle (logins, NYT subscription), with share-back via the share target
+- [x] Android share target: `ACTION_SEND text/plain` opens the app with the shared text
+- [x] "Paste result" flow from the clipboard (same intake screen as the share target)
+- [x] `ShareTextGameMatcher`: guess which game a share text belongs to (unit tested per game); ask the user when unsure
+- [x] "Open in browser" (Custom Tab) on the game screen for games the WebView can't handle (logins, NYT subscription), with share-back via the share target
 
 ### Game WebView hardening
-- [~] System back goes back in WebView history before leaving the screen
-- [~] Loading progress, offline/error state with retry, pull to refresh or reload action
-- [~] Persist cookies/storage so game progress and logins survive relaunch (`CookieManager` flush, DOM storage)
-- [~] External links (outside the game's host) open in a Custom Tab, not inside the game
+- [x] System back goes back in WebView history before leaving the screen
+- [x] Loading progress, offline/error state with retry, pull to refresh or reload action
+- [x] Persist cookies/storage so game progress and logins survive relaunch (`CookieManager` flush, DOM storage)
+- [x] External links (outside the game's host) open in a Custom Tab, not inside the game
 
 ### Groups and clans
 - [~] Create group: name + pick games (creator chooses)
@@ -50,18 +50,20 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 - [ ] Send message, list newest at bottom, basic timestamps
 
 ### Quality
+- [ ] Matcher: add real share-format signatures for Krillion, Minellion, Poople, Noillirk, Cut the Shape, Minute Cryptic (URL/name match only today)
 - [ ] ViewModel unit tests (`kotlinx-coroutines-test`) for each screen with state
 - [ ] Lint clean (`./gradlew lintDebug`) and wired into CI
 - [ ] Session token excluded from cloud backup (`allowBackup` rules) or moved to Keystore-backed storage
 - [ ] Platform splash screen (`core-splashscreen`) to cover session restore
 - [ ] Every screen has a loading, empty and error state
 
-## 2. Backend (proposal built by Letsbecool + Claude; @Kai to review)
+## 2. Backend (built by Letsbecool + Claude with Kai's go-ahead, 2026-12-11)
 
-Kai hadn't picked a stack, so we built a proposal on branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests. Kai can keep, change or replace it.
+Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests. @Kai to review the stack and contract.
 
 ### Backend
 - [~] Scaffold, `backend/api/openapi.yaml` (full contract), DB schema, OTP auth, `/me`, `/games`, groups
+- [ ] Results: accept `source` values `WEB_SHARE | CLIPBOARD | MANUAL | PASTE | SHARE_INTENT` (Android sends all five)
 - [ ] Results: per-game share-text parsers, today's-puzzle validation, idempotency, scoring with config weights
 - [ ] Streaks, group bonus (rule is configurable; **@Kai** to define "most of a group plays at once"), per-game `resetRule`
 - [ ] Leaderboards: players / clans / group × day / week / all
@@ -84,7 +86,15 @@ Kai hadn't picked a stack, so we built a proposal on branch `backend/v1-proposal
 - [ ] **BLOCKED(@Mohikshit)** Screen specs (remove `PlaceholderNote`s), motion, leaderboard/streak/chat visuals
 - [ ] **BLOCKED(@Mohikshit)** App icon and splash
 
-## 4. Games — verify capture on a real device
+## 4. On-device checks (no emulator here; needs a phone)
+
+- [ ] Multi-line emoji share text survives the share target → submit screen (passed as an encoded nav arg)
+- [ ] App shows up in the share sheet from Chrome Custom Tabs and the NYT app
+- [ ] NYT login persists in the WebView; offline overlay + Retry; back walks WebView history
+- [ ] Clipboard paste works on Android 13+
+- [ ] Share arriving while signed out waits until sign-in, then opens the submit screen
+
+## 5. Games — verify capture on a real device
 
 The share hook only matters if each game's Share button reaches it. Needs a phone or emulator; record results in `docs/games.md`.
 
@@ -92,7 +102,7 @@ The share hook only matters if each game's Share button reaches it. Needs a phon
 - [ ] Krillion · Noillirk · Minellion · Minute Cryptic · Poople
 - [ ] **BLOCKED(@Mohikshit)** Cut the Shape (which game?) · **BLOCKED(@all)** neal.fun (which games?)
 
-## 5. Release
+## 6. Release
 
 - [ ] Final `applicationId` and app name (owner decision, @Letsbecool)
 - [ ] Release signing (keystore kept out of git; CI secret)
