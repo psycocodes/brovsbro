@@ -169,7 +169,16 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
                 arguments = listOf(navArgument(Routes.ARG_GAME_ID) { type = NavType.StringType }),
             ) { entry ->
                 val gameId = requireNotNull(entry.arguments?.getString(Routes.ARG_GAME_ID))
-                ChatScreen(gameId = gameId, onBack = { navController.popBackStack() })
+                ChatScreen(
+                    gameId = gameId,
+                    onBack = { navController.popBackStack() },
+                    // Swap chat for the game so Back from the game returns to where chat was opened.
+                    onPlayNow = {
+                        navController.navigate(Routes.game(gameId)) {
+                            popUpTo(Routes.CHAT) { inclusive = true }
+                        }
+                    },
+                )
             }
         }
     }
