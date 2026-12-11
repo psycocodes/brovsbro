@@ -69,11 +69,13 @@ Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite 
 - [~] Results: per-game share-text parsers, today's-puzzle validation, idempotency, scoring with config weights
 - [~] Streaks, group bonus (rule is configurable; **@Kai** to define "most of a group plays at once"), per-game `resetRule`
 - [~] Leaderboards: players / clans / group × day / week / all
-- [~] Chat: REST history + WebSocket, unlock only after an accepted result; `POST /devices` (no sending yet)
-- [~] `/join/:code` invite page with `og:` tags
+- [x] Chat: REST history + WebSocket, unlock only after an accepted result; `POST /devices` (no sending yet) (66 tests)
+- [x] `/join/:code` invite page with `og:` tags
 - [ ] **BLOCKED(owner)** Real email provider for OTP (needs an account + API key)
 - [ ] **BLOCKED(owner)** Hosting + managed Postgres (Railway / Render?)
 - [ ] **BLOCKED(owner)** Push: Firebase project for FCM; `POST /devices` + sends
+
+- [ ] Wire chat unlock to the results game-day logic + push `chat_unlocked` on accept (results agent, after rebase)
 
 ### Android integration (unblocked once the spec lands)
 - [ ] HTTP client (Retrofit or Ktor + kotlinx.serialization) generated or hand-written from `openapi.yaml`; bearer token; base URL per build type
