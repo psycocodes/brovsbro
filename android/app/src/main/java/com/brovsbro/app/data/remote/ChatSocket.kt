@@ -37,6 +37,15 @@ sealed interface RoomEvent {
     data class Failed(val code: String) : RoomEvent
 }
 
+/** Live chat source for [RemoteChatRepository]; [ChatSocket] in the app, a fake in tests. */
+interface ChatFeed {
+    /** Subscribes to a room for as long as the returned flow is collected. */
+    fun events(room: ChatRoom): Flow<RoomEvent>
+
+    /** Game ids from `chat_unlocked` frames (a result was accepted somewhere, e.g. on another device). */
+    val unlocked: SharedFlow<String>
+}
+
 /**
  * One shared chat WebSocket (`GET /chat/ws`) for every room being watched.
  *
@@ -54,7 +63,7 @@ class ChatSocket(
     private val scope: CoroutineScope,
     private val pingIntervalMillis: Long = 25_000,
     private val backoffMillis: (attempt: Int) -> Long = { attempt -> minOf(30_000L, 1_000L shl minOf(attempt, 5)) },
-) {
+) : ChatFeed {
     private val lock = Any()
     private val listeners = HashMap<ChatRoom, MutableSet<SendChannel<RoomEvent>>>()
     private val refs = HashMap<String, ChatRoom>()
@@ -67,10 +76,10 @@ class ChatSocket(
     private val _unlocked = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
     /** Game ids from `chat_unlocked` frames (a result was accepted somewhere, e.g. on another device). */
-    val unlocked: SharedFlow<String> = _unlocked.asSharedFlow()
+    override val unlocked: SharedFlow<String> = _unlocked.asSharedFlow()
 
     /** Subscribes to [room] for as long as the returned flow is collected. */
-    fun events(room: ChatRoom): Flow<RoomEvent> = callbackFlow {
+    override fun events(room: ChatRoom): Flow<RoomEvent> = callbackFlow {
         synchronized(lock) {
             listeners.getOrPut(room) { HashSet() }.add(channel)
             if (loop == null) loop = scope.launch { runLoop() }
@@ -78,19 +87,20 @@ class ChatSocket(
         // `ready` is set before the connection snapshots the listeners, so one of the two sends this.
         if (ready) sendSubscribe(room)
         awaitClose {
-            val last = synchronized(lock) {
+            val roomIsGone = synchronized(lock) {
                 val set = listeners[room]
                 set?.remove(channel)
-                if (set != null && set.isEmpty()) listeners.remove(room)
-                val roomIsGone = set != null && set.isEmpty()
+                (set != null && set.isEmpty()).also { if (it) listeners.remove(room) }
+            }
+            // Tell the server before the connection (if this was the last room) is closed.
+            if (roomIsGone && ready) {
+                socket?.send(ApiJson.encodeToString<WsClientFrame>(WsUnsubscribe(room.gameId, room.scope.apiValue, room.groupId)))
+            }
+            synchronized(lock) {
                 if (listeners.isEmpty()) {
                     loop?.cancel()
                     loop = null
                 }
-                roomIsGone
-            }
-            if (last && ready) {
-                socket?.send(ApiJson.encodeToString<WsClientFrame>(WsUnsubscribe(room.gameId, room.scope.apiValue, room.groupId)))
             }
         }
     }.buffer(Channel.UNLIMITED)
