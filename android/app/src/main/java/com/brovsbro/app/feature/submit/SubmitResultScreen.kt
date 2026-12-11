@@ -103,14 +103,15 @@ private fun SubmitResultContent(
                 return@Column
             }
 
-            if (state.status == SubmitStatus.Submitted) {
+            val submitted = state.status as? SubmitStatus.Submitted
+            if (submitted != null) {
                 val game = state.selectedGame
-                Text(
-                    "Submitted${game?.let { " for ${it.name}" } ?: ""}. Chat is unlocked.",
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Text(submitted.outcome.summary(), style = MaterialTheme.typography.titleMedium)
+                game?.let { Text(it.name, style = MaterialTheme.typography.bodyMedium) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (game != null) Button(onClick = { onOpenChat(game.id) }) { Text("Open chat") }
+                    if (game != null && submitted.outcome.unlocksChat) {
+                        Button(onClick = { onOpenChat(game.id) }) { Text("Open chat") }
+                    }
                     OutlinedButton(onClick = onDone) { Text("Done") }
                 }
                 return@Column

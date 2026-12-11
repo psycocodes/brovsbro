@@ -2,6 +2,7 @@ package com.brovsbro.app.data.remote
 
 import com.brovsbro.app.data.model.CaptureSource
 import com.brovsbro.app.data.model.CapturedResult
+import com.brovsbro.app.data.model.SubmitOutcome
 import com.brovsbro.app.data.model.ResultException
 import com.brovsbro.app.data.model.Session
 import com.brovsbro.app.data.model.User
@@ -75,6 +76,15 @@ class RemoteResultRepositoryTest {
     }
 
     @Test
+    fun `submit returns the score, duplicate and unlock flags`() = runBlocking {
+        val results = repo()
+        rig.json(Fixtures.submitResponse(duplicate = true, unlocked = true))
+        rig.json(Fixtures.todayResults("wordle"))
+        val outcome = results.submit(wordle)
+        assertEquals(SubmitOutcome.Accepted(score = 60, duplicate = true, chatUnlocked = true), outcome)
+    }
+
+    @Test
     fun `chat unlocks even if the refresh fails`() = runBlocking {
         val results = repo()
         rig.json(Fixtures.submitResponse(unlocked = true))
@@ -129,7 +139,7 @@ class RemoteResultRepositoryTest {
         val results = repo()
         rig.server.close()
 
-        results.submit(wordle)
+        assertEquals(SubmitOutcome.QueuedOffline, results.submit(wordle))
 
         assertEquals(1, queue.items.size)
         val queued = queue.items.single()
