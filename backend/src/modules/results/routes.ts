@@ -2,11 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { RouteDeps } from '../../context.js';
 import { parse } from '../../lib/errors.js';
-import { isTimeZone } from '../../lib/time.js';
 import { currentAuth } from '../../plugins/auth.js';
 import { listTodayResults, submitResult } from './service.js';
 
-const timezone = z.string().max(64).refine(isTimeZone, 'must be an IANA time zone, e.g. Asia/Kolkata');
+// Deliberately lenient: an invalid zone is ignored by the service, never a 400.
+const timezone = z.string();
 
 const submitBody = z.strictObject({
   gameId: z.string().min(1).max(64),

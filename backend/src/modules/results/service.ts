@@ -3,9 +3,9 @@ import { UNPARSEABLE_COUNTS_AS_DONE } from '../../config/scoring.js';
 import { gameOrder, getGame } from '../../config/games.js';
 import type { AppContext } from '../../context.js';
 import type { Db } from '../../db/client.js';
-import { results, type users } from '../../db/schema.js';
+import { results, users } from '../../db/schema.js';
 import { badRequest } from '../../lib/errors.js';
-import { addDays, gameDayFor, utcDate } from '../../lib/time.js';
+import { addDays, gameDayFor, isTimeZone, utcDate } from '../../lib/time.js';
 import { parseShare, type ParsedShare } from './parsers/index.js';
 import { resolvePuzzle } from './puzzle.js';
 
@@ -66,6 +66,18 @@ function reasonFor(row: ResultRow): RejectReason | null {
   return row.parseStatus === 'UNPARSEABLE' ? 'UNPARSEABLE' : null;
 }
 
+/**
+ * The timezone to decide "today" in for a request that may carry one. A valid IANA zone that
+ * differs from the stored profile timezone is saved to the profile, so the chat unlock check
+ * (which reads the profile) agrees with this module about "today". A missing or invalid zone is
+ * ignored (never an error) and the profile timezone is used.
+ */
+export async function resolveTimezone(ctx: AppContext, user: UserRow, requested: string | undefined): Promise<string | null> {
+  if (!requested || !isTimeZone(requested)) return user.timezone;
+  if (requested !== user.timezone) await ctx.db.update(users).set({ timezone: requested }).where(eq(users.id, user.id));
+  return requested;
+}
+
 /** The game-day "today" is for `gameId` for a player in `tz`. */
 export function todayFor(gameId: string, now: Date, tz: string | null | undefined): string {
   const game = getGame(gameId);
@@ -107,7 +119,7 @@ export async function submitResult(ctx: AppContext, user: UserRow, input: Submit
   if (!game) throw badRequest(`Unknown gameId: ${input.gameId}`);
 
   const now = ctx.now();
-  const tz = input.timezone ?? user.timezone;
+  const tz = await resolveTimezone(ctx, user, input.timezone);
   const playerDay = gameDayFor(game.resetRule, now, tz);
   const text = input.text.trim();
 
@@ -203,7 +215,7 @@ export async function listTodayResults(
   timezone?: string,
 ): Promise<TodayResult[]> {
   const now = ctx.now();
-  const tz = timezone ?? user.timezone;
+  const tz = await resolveTimezone(ctx, user, timezone);
   const floor = addDays(utcDate(now), -2);
   const rows = await ctx.db
     .select()

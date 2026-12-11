@@ -28,7 +28,8 @@ describe('POST /results validation', () => {
     expect((await submit(api, 'wordle', 'x', { source: 'TELEPATHY' })).status).toBe(400);
     expect((await api.post('/results', { gameId: 'wordle', text: 'x', source: 'PASTE' })).status).toBe(400);
     expect((await api.post('/results', { gameId: 'wordle', source: 'PASTE', capturedAt: 1 })).status).toBe(400);
-    expect((await submit(api, 'wordle', 'x', { timezone: 'Mars/Olympus' })).status).toBe(400);
+    // A bad timezone is ignored, not rejected (see results-chat.test.ts).
+    expect((await submit(api, 'wordle', 'x', { timezone: 'Mars/Olympus' })).status).toBe(200);
     expect((await submit(api, 'wordle', 'x'.repeat(4001))).status).toBe(400);
   });
 });

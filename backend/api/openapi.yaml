@@ -29,6 +29,12 @@ info:
     - `LOCAL_MIDNIGHT`: the puzzle rolls over at the **player's** local midnight. The server uses the
       IANA timezone from the user's profile (`PATCH /me { timezone }`), or the `timezone` sent with
       a result. Clients should set it on first launch and whenever it changes.
+
+      A valid `timezone` sent on `POST /results` or `GET /results/today` that differs from the
+      stored profile timezone **also updates the profile**, so results, `GET /results/today` and
+      the chat unlock check (which reads the profile) always agree about "today". An invalid zone
+      is ignored (the request still succeeds and the profile timezone is used); only
+      `PATCH /me` rejects a bad zone with 400.
     - `UTC_AT` (`time: "HH:MM"`): the puzzle rolls over at that UTC wall-clock time for everyone.
 
     "Today", streaks and the group bonus are all computed per game with that rule.
@@ -398,6 +404,12 @@ paths:
 
         Games with no known share format (Krillion, Noillirk, Minellion, Cut the Shape, Poople,
         Minute Cryptic) accept any non-blank text for a flat participation score.
+
+        Timezone: a valid IANA `timezone` in the body decides the player's game-day for this
+        submission and, when it differs from the stored profile timezone, is saved to the profile
+        (so `chatUnlocked` here and the chat endpoints, which read the profile, agree about
+        "today"). An invalid zone is ignored: the request still succeeds and the profile timezone
+        is used.
       x-status: implemented
       requestBody:
         required: true
@@ -418,13 +430,20 @@ paths:
       tags: [Results]
       operationId: listTodayResults
       summary: My accepted results for today's puzzles
-      description: Drives the "finished" state and chat unlock in the UI.
+      description: |
+        Drives the "finished" state and chat unlock in the UI.
+
+        If `timezone` is a valid IANA zone that differs from the stored profile timezone, the
+        profile timezone is updated to it (so chat unlock agrees with this list). An invalid zone
+        is ignored, not an error.
       x-status: implemented
       parameters:
         - name: timezone
           in: query
-          description: IANA zone overriding the profile timezone for deciding what "today" is.
-          schema: { type: string, maxLength: 64 }
+          description: |
+            IANA zone used for deciding what "today" is, and saved as the profile timezone when it
+            is valid and different. An invalid value is ignored and the profile timezone is used.
+          schema: { type: string }
       responses:
         '200':
           description: One entry per game finished today.
@@ -918,8 +937,10 @@ components:
           description: Device clock in epoch milliseconds. Informational; not trusted for ordering.
         timezone:
           type: string
-          maxLength: 64
-          description: IANA zone at capture time. Overrides the profile timezone for this submission.
+          description: |
+            IANA zone at capture time. Overrides the profile timezone for this submission and, if
+            valid and different, replaces the stored profile timezone. An invalid zone is ignored
+            (not a 400).
     ResultScore:
       type: object
       required: [points, summary]
