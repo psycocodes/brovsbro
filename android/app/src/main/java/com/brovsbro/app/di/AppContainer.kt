@@ -2,11 +2,13 @@ package com.brovsbro.app.di
 
 import android.content.Context
 import com.brovsbro.app.data.fake.FakeAuthRepository
+import com.brovsbro.app.data.fake.FakeChatRepository
 import com.brovsbro.app.data.fake.FakeGameRepository
 import com.brovsbro.app.data.fake.FakeGroupRepository
 import com.brovsbro.app.data.fake.FakeLeaderboardRepository
 import com.brovsbro.app.data.fake.FakeResultRepository
 import com.brovsbro.app.data.repository.AuthRepository
+import com.brovsbro.app.data.repository.ChatRepository
 import com.brovsbro.app.data.repository.GameRepository
 import com.brovsbro.app.data.repository.GroupRepository
 import com.brovsbro.app.data.repository.LeaderboardRepository
@@ -32,6 +34,7 @@ class AppContainer(context: Context) {
     val resultRepository: ResultRepository = FakeResultRepository()
     val groupRepository: GroupRepository = FakeGroupRepository(authRepository, resultRepository)
     val leaderboardRepository: LeaderboardRepository = FakeLeaderboardRepository(groupRepository)
+    val chatRepository: ChatRepository = FakeChatRepository(resultRepository, authRepository, groupRepository)
 
     /** Share-target text from MainActivity waiting for the nav host to open the submit screen. */
     val incomingResults = IncomingResultInbox()
