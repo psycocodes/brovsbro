@@ -1,0 +1,1145 @@
+openapi: 3.1.0
+info:
+  title: Bro vs Bro API
+  version: 0.1.0
+  summary: Daily-game leaderboards for friend groups and clans.
+  description: |
+    Built by Letsbecool + Claude with Kai's go-ahead (2026-12-11); Kai (backend owner) to review the stack and contract.
+    This file is the contract Android and web generate typed clients from. It covers the
+    full v1 surface; see `backend/README.md` for which endpoints the server implements today
+    (the `x-status` field on each operation says `implemented` or `spec-only`).
+
+    ## Conventions
+
+    - **Auth:** opaque bearer token from `POST /auth/verify`, sent as `Authorization: Bearer <token>`.
+      Email is the single identity across all games. Login is a 6-digit one-time code (10 minute expiry).
+    - **Errors:** every non-2xx response has the body `{ "error": { "code", "message" } }`
+      (see `ErrorResponse`). `code` is stable and meant for programs; `message` is for humans.
+    - **IDs:** users and groups use UUIDs. Games use short slug ids (`wordle`, `nyt-mini`, ...) that
+      are identical to the ids hardcoded in the Android client.
+    - **Timestamps:** RFC 3339 UTC strings, except `capturedAt` on result submission, which is the
+      device clock in epoch milliseconds.
+    - **Scoring is server-side.** Clients send raw share text; weights, streak rules and group
+      bonus rules live in backend config and are never returned.
+
+    ## "Today" and day boundaries
+
+    Each game has a `resetRule`:
+
+    - `LOCAL_MIDNIGHT`: the puzzle rolls over at the **player's** local midnight. The server uses the
+      IANA timezone from the user's profile (`PATCH /me { timezone }`), or the `timezone` sent with
+      a result. Clients should set it on first launch and whenever it changes.
+    - `UTC_AT` (`time: "HH:MM"`): the puzzle rolls over at that UTC wall-clock time for everyone.
+
+    "Today", streaks and the group bonus are all computed per game with that rule.
+
+    ## Chat realtime
+
+    History is plain REST (`GET`/`POST /chat/{gameId}/{scope}`). Live delivery uses a WebSocket at
+    `GET /chat/ws`; see that path for the handshake and the frame shapes (`WsClientMessage`,
+    `WsServerMessage`). Posting a message is always the REST `POST`; the server then fans it out to
+    subscribed sockets as a `message` frame.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:3000
+    description: Local development
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+  - name: Me
+  - name: Games
+  - name: Groups
+  - name: Results
+  - name: Leaderboards
+  - name: Chat
+  - name: Devices
+  - name: Meta
+
+paths:
+  /health:
+    get:
+      tags: [Meta]
+      operationId: getHealth
+      summary: Liveness and database check
+      security: []
+      x-status: implemented
+      responses:
+        '200':
+          description: Server and database are up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+        '503':
+          description: Database unreachable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: error }
+
+  /join/{code}:
+    get:
+      tags: [Meta]
+      operationId: getInvitePreview
+      summary: Invite link landing page
+      description: |
+        Minimal HTML page with `og:` tags so WhatsApp and similar apps render a link preview, which
+        then redirects into the web app (or the Android app via an app link). Not used by API clients.
+      security: []
+      x-status: spec-only
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/InviteCode' }
+      responses:
+        '200':
+          description: HTML page with Open Graph metadata.
+          content:
+            text/html:
+              schema: { type: string }
+        '404':
+          description: Unknown invite code (still an HTML page, generic copy).
+          content:
+            text/html:
+              schema: { type: string }
+
+  /auth/start:
+    post:
+      tags: [Auth]
+      operationId: startLogin
+      summary: Email a one-time login code
+      description: |
+        Sends a 6-digit code to the address. Always returns 204 whether or not an account exists, so
+        it cannot be used to probe for registered emails. Limited to 5 codes per email per 15
+        minutes; beyond that the server answers 429 with `Retry-After`.
+      security: []
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartLoginRequest' }
+      responses:
+        '204': { description: Code sent. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/verify:
+    post:
+      tags: [Auth]
+      operationId: verifyLogin
+      summary: Exchange a login code for a session token
+      description: |
+        Creates the account on first login (display name defaults to the part of the email before
+        the `@`). Codes are single use, expire after 10 minutes, and are burned after 5 wrong
+        guesses. Requesting a new code invalidates earlier ones.
+      security: []
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyLoginRequest' }
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Wrong, expired or already used code (`INVALID_CODE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke the current session token
+      x-status: implemented
+      responses:
+        '204': { description: Session revoked. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me:
+    get:
+      tags: [Me]
+      operationId: getMe
+      summary: Current user
+      x-status: implemented
+      responses:
+        '200':
+          description: The signed-in user's profile and headline stats.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Me]
+      operationId: updateMe
+      summary: Update profile
+      description: Send at least one field.
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMeRequest' }
+      responses:
+        '200':
+          description: Updated profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /games:
+    get:
+      tags: [Games]
+      operationId: listGames
+      summary: Game catalog
+      description: |
+        Public (no token needed) so clients can show it before sign-in. Scoring weights are
+        intentionally absent.
+      security: []
+      x-status: implemented
+      responses:
+        '200':
+          description: All games in display order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Game' }
+
+  /groups:
+    get:
+      tags: [Groups]
+      operationId: listMyGroups
+      summary: Groups I belong to
+      x-status: implemented
+      responses:
+        '200':
+          description: Oldest group first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/GroupSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Groups]
+      operationId: createGroup
+      summary: Create a group
+      description: The caller becomes the creator and first member. The creator picks the games.
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateGroupRequest' }
+      responses:
+        '201':
+          description: Group created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /groups/join:
+    post:
+      tags: [Groups]
+      operationId: joinGroup
+      summary: Join a group by invite code
+      description: 'Idempotent: joining a group you are already in returns it with 200.'
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JoinGroupRequest' }
+      responses:
+        '200':
+          description: The group, with the caller now a member.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /groups/{id}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      tags: [Groups]
+      operationId: getGroup
+      summary: Group detail with members
+      description: Members only. Non-members get 404 so group ids do not leak.
+      x-status: implemented
+      responses:
+        '200':
+          description: The group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Groups]
+      operationId: updateGroup
+      summary: Update group settings (creator only)
+      description: |
+        Send at least one field. `gameIds`, when present, replaces the whole set.
+        Non-members get 404; members who are not the creator get 403.
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateGroupRequest' }
+      responses:
+        '200':
+          description: Updated group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /groups/{id}/today:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      tags: [Groups]
+      operationId: getGroupToday
+      summary: Today's progress per game
+      description: |
+        One entry per game the group plays. Drives the group-bonus UI. "Today" follows each game's
+        reset rule; for `LOCAL_MIDNIGHT` games each member's own timezone decides whether they have
+        finished "today's" puzzle.
+      x-status: spec-only
+      responses:
+        '200':
+          description: Progress for each of the group's games.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/GroupTodayEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /groups/{id}/leaderboard:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      tags: [Leaderboards, Groups]
+      operationId: getGroupLeaderboard
+      summary: Ranking of members inside a group
+      x-status: spec-only
+      parameters:
+        - $ref: '#/components/parameters/Period'
+      responses:
+        '200':
+          description: Members ranked by points for the period.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerLeaderboard' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /results:
+    post:
+      tags: [Results]
+      operationId: submitResult
+      summary: Submit a captured game result
+      description: |
+        Clients send the raw share text and the server parses, validates and scores it. Games with
+        no share output send `source: MANUAL` (the "I'm done" button) and may leave `text` empty.
+
+        Always answers 200 for well-formed requests; whether the result counted is in the body
+        (`accepted`, `reason`). Submitting the same puzzle twice is idempotent: the response has
+        `accepted: false`, `reason: ALREADY_SUBMITTED`, and the original `score`/`puzzleId`, with
+        `chatUnlocked: true`.
+
+        Validation: right game, today's puzzle per the game's reset rule, not already submitted
+        for this (user, game, puzzle). Unparseable text is stored raw and flagged
+        (`reason: UNPARSEABLE`); whether it still unlocks chat is a backend policy
+        (`chatUnlocked` tells the client).
+      x-status: spec-only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitResultRequest' }
+      responses:
+        '200':
+          description: Processed (accepted or not; see body).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmitResultResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /results/today:
+    get:
+      tags: [Results]
+      operationId: listTodayResults
+      summary: My accepted results for today's puzzles
+      description: Drives the "finished" state and chat unlock in the UI.
+      x-status: spec-only
+      responses:
+        '200':
+          description: One entry per game finished today.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TodayResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /leaderboards/players:
+    get:
+      tags: [Leaderboards]
+      operationId: getPlayerLeaderboard
+      summary: Global player ranking
+      x-status: spec-only
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Players ranked by points for the period, plus the caller's own row.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerLeaderboard' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /leaderboards/clans:
+    get:
+      tags: [Leaderboards]
+      operationId: getClanLeaderboard
+      summary: Global clan ranking
+      description: 'Only groups with `isClan: true` appear.'
+      x-status: spec-only
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Clans ranked by points for the period.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClanLeaderboard' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /chat/{gameId}/{scope}:
+    parameters:
+      - $ref: '#/components/parameters/ChatGameId'
+      - $ref: '#/components/parameters/ChatScopeParam'
+      - name: groupId
+        in: query
+        description: Required when `scope` is `group`; must be omitted for `global`.
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Chat]
+      operationId: listChatMessages
+      summary: Chat history for one game and day
+      description: |
+        Post-game chat is unlocked per game per day, once the caller has an accepted result for that
+        game's current puzzle (otherwise 403 `CHAT_LOCKED`). A room is (game, scope, group, day);
+        the day follows the game's reset rule, so history rolls over with the puzzle.
+
+        Messages come newest first. To page backwards pass the previous page's `nextBefore` as
+        `before`. For live updates open the WebSocket (`GET /chat/ws`).
+      x-status: spec-only
+      parameters:
+        - name: before
+          in: query
+          description: Opaque cursor; return messages older than this. Use `nextBefore` from the previous page.
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: A page of messages.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: |
+            `CHAT_LOCKED` (game not finished today) or `FORBIDDEN` (not a member of `groupId`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Chat]
+      operationId: postChatMessage
+      summary: Post a chat message
+      description: Same unlock and membership rules as the history endpoint. Fans out to WebSocket subscribers.
+      x-status: spec-only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostChatMessageRequest' }
+      responses:
+        '201':
+          description: Message stored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`CHAT_LOCKED` or `FORBIDDEN`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /chat/ws:
+    get:
+      tags: [Chat]
+      operationId: connectChatSocket
+      summary: Realtime chat (WebSocket upgrade)
+      description: |
+        Upgrade to a WebSocket (`ws://` / `wss://`). Frames are JSON text, one object per frame,
+        discriminated by `type`. Schemas: `WsClientMessage` (client to server) and
+        `WsServerMessage` (server to client).
+
+        **Handshake.** Browsers cannot set an `Authorization` header on a WebSocket, so the first
+        client frame must be `{ "type": "auth", "token": "<bearer token>" }` within 5 seconds of
+        connecting (this also keeps the token out of URLs and logs). Native clients may instead
+        send `Authorization: Bearer <token>` on the upgrade request and skip the `auth` frame. On
+        success the server sends `ready`; on failure it sends `error` (`UNAUTHORIZED`) and closes
+        with code 4401.
+
+        **Subscribing.** After `ready`, send `subscribe` with `{ gameId, scope, groupId? }`. The same
+        unlock and membership rules as the REST endpoints apply; failures come back as an `error`
+        frame referencing the request's `ref` (`CHAT_LOCKED`, `FORBIDDEN`, `NOT_FOUND`). A socket
+        may hold many subscriptions. Rooms follow the game's day, so after a reset clients should
+        subscribe again.
+
+        **Delivery.** New messages (posted via REST by anyone, including the caller) arrive as
+        `message` frames for each matching subscription. When a result is accepted (REST
+        `POST /results`) the server pushes `chat_unlocked` on all of that user's sockets.
+        Clients should backfill missed messages over REST after reconnecting.
+
+        **Keepalive.** Send `ping` at least every 30 seconds; the server answers `pong`. Idle sockets
+        are closed after 60 seconds. Reconnect with exponential backoff. Clients never send chat text
+        over the socket; `POST /chat/{gameId}/{scope}` is the only write path.
+      security: []
+      x-status: spec-only
+      x-websocket:
+        clientMessages: { $ref: '#/components/schemas/WsClientMessage' }
+        serverMessages: { $ref: '#/components/schemas/WsServerMessage' }
+      responses:
+        '101': { description: Switching protocols to WebSocket. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /devices:
+    post:
+      tags: [Devices]
+      operationId: registerDevice
+      summary: Register a push token
+      description: |
+        Idempotent upsert keyed by `fcmToken`; if the token was registered by another user it moves
+        to the caller. Call on every app launch and whenever FCM rotates the token.
+      x-status: spec-only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterDeviceRequest' }
+      responses:
+        '204': { description: Registered. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque session token returned by `POST /auth/verify`.
+
+  parameters:
+    GroupId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Period:
+      name: period
+      in: query
+      description: Aggregation window. `day` and `week` are rolling calendar windows in UTC; `all` is all time.
+      schema: { $ref: '#/components/schemas/Period' }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    ChatGameId:
+      name: gameId
+      in: path
+      required: true
+      schema: { type: string, examples: [wordle] }
+    ChatScopeParam:
+      name: scope
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ChatScope' }
+
+  responses:
+    BadRequest:
+      description: Malformed or invalid input (`VALIDATION_ERROR`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Missing, malformed, expired or revoked bearer token (`UNAUTHORIZED`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Authenticated but not allowed (`FORBIDDEN`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Resource does not exist or is not visible to the caller (`NOT_FOUND`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    RateLimited:
+      description: Too many requests (`RATE_LIMITED`). Retry after the number of seconds in `Retry-After`.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    # ---- Errors ---------------------------------------------------------------------------
+    ErrorCode:
+      type: string
+      description: Stable machine-readable error code.
+      enum:
+        - VALIDATION_ERROR
+        - UNAUTHORIZED
+        - INVALID_CODE
+        - FORBIDDEN
+        - NOT_FOUND
+        - CONFLICT
+        - RATE_LIMITED
+        - CHAT_LOCKED
+        - INTERNAL
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { $ref: '#/components/schemas/ErrorCode' }
+            message: { type: string, description: Human-readable; not for matching. }
+
+    # ---- Auth / me ------------------------------------------------------------------------
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+      description: Trimmed and lowercased by the server.
+    StartLoginRequest:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+    VerifyLoginRequest:
+      type: object
+      required: [email, code]
+      additionalProperties: false
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        code: { type: string, pattern: '^[0-9]{6}$', examples: ['042137'] }
+    AuthSession:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: Opaque bearer token (prefix `bvb_`). Valid for 90 days; store it securely.
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      required: [id, email, displayName, timezone, streakDays, totalPoints]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        displayName: { type: string, minLength: 1, maxLength: 40 }
+        timezone:
+          type: [string, 'null']
+          description: IANA time zone (for example `Asia/Kolkata`); null until the client sets it.
+        streakDays:
+          type: integer
+          minimum: 0
+          description: Consecutive days with at least one accepted result.
+        totalPoints: { type: integer, minimum: 0 }
+    UpdateMeRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 40, description: Trimmed; must not be blank. }
+        timezone: { type: string, maxLength: 64, description: IANA time zone. }
+
+    # ---- Games ----------------------------------------------------------------------------
+    CompletionSignal:
+      type: string
+      enum: [SHARE_TEXT, MANUAL]
+      description: |
+        `SHARE_TEXT`: the game has a Share button and its text is the proof of completion.
+        `MANUAL`: no usable share output; the player confirms by hand (weakest signal).
+    ResetRuleLocalMidnight:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, const: LOCAL_MIDNIGHT }
+    ResetRuleUtcAt:
+      type: object
+      required: [type, time]
+      properties:
+        type: { type: string, const: UTC_AT }
+        time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', examples: ['08:00'] }
+    ResetRule:
+      description: When the game's daily puzzle rolls over.
+      oneOf:
+        - $ref: '#/components/schemas/ResetRuleLocalMidnight'
+        - $ref: '#/components/schemas/ResetRuleUtcAt'
+      discriminator:
+        propertyName: type
+        mapping:
+          LOCAL_MIDNIGHT: '#/components/schemas/ResetRuleLocalMidnight'
+          UTC_AT: '#/components/schemas/ResetRuleUtcAt'
+    Game:
+      type: object
+      required: [id, name, url, requiresAccount, completion, resetRule]
+      properties:
+        id: { type: string, examples: [wordle, nyt-mini, cut-the-shape] }
+        name: { type: string }
+        url: { type: string, format: uri }
+        requiresAccount:
+          type: boolean
+          description: Whether the game's own site needs a login (for example an NYT subscription).
+        completion: { $ref: '#/components/schemas/CompletionSignal' }
+        resetRule: { $ref: '#/components/schemas/ResetRule' }
+
+    # ---- Groups ---------------------------------------------------------------------------
+    InviteCode:
+      type: string
+      minLength: 4
+      maxLength: 32
+      description: |
+        8 characters from an unambiguous alphabet (no 0/O/1/I). Matching ignores case, spaces and dashes.
+      examples: [K7M2QX9A]
+    GroupName:
+      type: string
+      minLength: 1
+      maxLength: 40
+      description: Trimmed.
+    GameIdList:
+      type: array
+      minItems: 1
+      maxItems: 64
+      uniqueItems: true
+      items: { type: string }
+      description: Ids from `GET /games`. Unknown ids are rejected with 400.
+    GroupSummary:
+      type: object
+      required: [id, name, memberCount, gameIds, isClan]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/GroupName' }
+        memberCount: { type: integer, minimum: 1 }
+        gameIds:
+          type: array
+          items: { type: string }
+          description: Games the group plays, in catalog order.
+        isClan: { type: boolean, description: Whether the group appears on the global clan board. }
+    GroupMember:
+      type: object
+      required: [userId, displayName, isCreator, joinedAt]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        isCreator: { type: boolean }
+        joinedAt: { type: string, format: date-time }
+    Group:
+      description: Full group, returned to members only.
+      allOf:
+        - $ref: '#/components/schemas/GroupSummary'
+        - type: object
+          required: [inviteCode, createdBy, createdAt, members]
+          properties:
+            inviteCode: { $ref: '#/components/schemas/InviteCode' }
+            createdBy: { type: string, format: uuid, description: User id of the creator. }
+            createdAt: { type: string, format: date-time }
+            members:
+              type: array
+              description: Oldest member first.
+              items: { $ref: '#/components/schemas/GroupMember' }
+    CreateGroupRequest:
+      type: object
+      required: [name, gameIds]
+      additionalProperties: false
+      properties:
+        name: { $ref: '#/components/schemas/GroupName' }
+        gameIds: { $ref: '#/components/schemas/GameIdList' }
+    JoinGroupRequest:
+      type: object
+      required: [inviteCode]
+      additionalProperties: false
+      properties:
+        inviteCode: { $ref: '#/components/schemas/InviteCode' }
+    UpdateGroupRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { $ref: '#/components/schemas/GroupName' }
+        isClan: { type: boolean }
+        gameIds: { $ref: '#/components/schemas/GameIdList' }
+    GroupTodayEntry:
+      type: object
+      required: [gameId, done, membersDone, membersTotal]
+      properties:
+        gameId: { type: string }
+        done: { type: boolean, description: Whether the caller has finished today's puzzle. }
+        membersDone: { type: integer, minimum: 0 }
+        membersTotal: { type: integer, minimum: 1 }
+
+    # ---- Results --------------------------------------------------------------------------
+    CaptureSource:
+      type: string
+      enum: [WEB_SHARE, CLIPBOARD, MANUAL, PASTE]
+      description: |
+        `WEB_SHARE`: intercepted `navigator.share`. `CLIPBOARD`: intercepted clipboard write.
+        `PASTE`: the user pasted it into the app. `MANUAL`: "I'm done" button, no text.
+    SubmitResultRequest:
+      type: object
+      required: [gameId, text, source, capturedAt]
+      additionalProperties: false
+      properties:
+        gameId: { type: string }
+        text:
+          type: string
+          maxLength: 4000
+          description: Raw share text, trimmed by the client. May be empty when `source` is `MANUAL`.
+        source: { $ref: '#/components/schemas/CaptureSource' }
+        capturedAt:
+          type: integer
+          format: int64
+          description: Device clock in epoch milliseconds. Informational; not trusted for ordering.
+        timezone:
+          type: string
+          maxLength: 64
+          description: IANA zone at capture time. Overrides the profile timezone for this submission.
+    ResultScore:
+      type: object
+      required: [points, summary]
+      properties:
+        points:
+          type: integer
+          minimum: 0
+          description: Points awarded for this result (before streak and group bonuses).
+        summary:
+          type: string
+          description: Short display string such as `3/6` or `1:42`.
+        detail:
+          type: object
+          additionalProperties: true
+          description: Parsed, game-specific fields (guesses, time, percent, ...). Shape varies by game.
+    ResultRejectReason:
+      type: string
+      enum: [UNPARSEABLE, WRONG_GAME, WRONG_PUZZLE, ALREADY_SUBMITTED]
+      description: |
+        `UNPARSEABLE`: text did not match the game's format (stored raw and flagged).
+        `WRONG_GAME`: text belongs to a different game than `gameId`.
+        `WRONG_PUZZLE`: not today's puzzle for this game.
+        `ALREADY_SUBMITTED`: duplicate; the original `score` is returned.
+    SubmitResultResponse:
+      type: object
+      required: [accepted, puzzleId, score, chatUnlocked, reason]
+      properties:
+        accepted: { type: boolean, description: True only for the first accepted submission of a puzzle. }
+        puzzleId:
+          type: [string, 'null']
+          description: Puzzle number or date key parsed from the text; null if unparseable.
+        score:
+          oneOf:
+            - { $ref: '#/components/schemas/ResultScore' }
+            - { type: 'null' }
+        chatUnlocked: { type: boolean, description: Whether today's chat for this game is now open to the caller. }
+        reason:
+          oneOf:
+            - { $ref: '#/components/schemas/ResultRejectReason' }
+            - { type: 'null' }
+    TodayResult:
+      type: object
+      required: [gameId, puzzleId, score, submittedAt]
+      properties:
+        gameId: { type: string }
+        puzzleId: { type: string }
+        score:
+          oneOf:
+            - { $ref: '#/components/schemas/ResultScore' }
+            - { type: 'null' }
+          description: Null for `MANUAL` completions with no score.
+        submittedAt: { type: string, format: date-time }
+
+    # ---- Leaderboards ---------------------------------------------------------------------
+    Period:
+      type: string
+      enum: [day, week, all]
+      default: all
+    PlayerLeaderboardEntry:
+      type: object
+      required: [rank, userId, displayName, points, streakDays]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        points: { type: integer, minimum: 0 }
+        streakDays: { type: integer, minimum: 0 }
+    PlayerLeaderboard:
+      type: object
+      required: [period, entries, me]
+      properties:
+        period: { $ref: '#/components/schemas/Period' }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/PlayerLeaderboardEntry' }
+        me:
+          description: The caller's own row even when outside the returned page; null if unranked.
+          oneOf:
+            - { $ref: '#/components/schemas/PlayerLeaderboardEntry' }
+            - { type: 'null' }
+    ClanLeaderboardEntry:
+      type: object
+      required: [rank, groupId, name, memberCount, points, streakDays]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        groupId: { type: string, format: uuid }
+        name: { type: string }
+        memberCount: { type: integer, minimum: 1 }
+        points: { type: integer, minimum: 0 }
+        streakDays: { type: integer, minimum: 0 }
+    ClanLeaderboard:
+      type: object
+      required: [period, entries]
+      properties:
+        period: { $ref: '#/components/schemas/Period' }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/ClanLeaderboardEntry' }
+
+    # ---- Chat -----------------------------------------------------------------------------
+    ChatScope:
+      type: string
+      enum: [group, global]
+    ChatMessage:
+      type: object
+      required: [id, gameId, scope, groupId, userId, displayName, text, createdAt]
+      properties:
+        id:
+          type: string
+          description: Opaque, strictly increasing per server. Sent as a string to avoid 53-bit integer loss.
+        gameId: { type: string }
+        scope: { $ref: '#/components/schemas/ChatScope' }
+        groupId: { type: [string, 'null'], format: uuid, description: Null for `global`. }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        text: { type: string, minLength: 1, maxLength: 1000 }
+        createdAt: { type: string, format: date-time }
+    ChatPage:
+      type: object
+      required: [messages, nextBefore]
+      properties:
+        messages:
+          type: array
+          description: Newest first.
+          items: { $ref: '#/components/schemas/ChatMessage' }
+        nextBefore:
+          type: [string, 'null']
+          description: Pass as `before` to fetch the next (older) page; null when there is no more.
+    PostChatMessageRequest:
+      type: object
+      required: [text]
+      additionalProperties: false
+      properties:
+        text: { type: string, minLength: 1, maxLength: 1000, description: Trimmed; must not be blank. }
+
+    # ---- Chat WebSocket frames (see GET /chat/ws) -----------------------------------------
+    WsAuth:
+      type: object
+      required: [type, token]
+      properties:
+        type: { type: string, const: auth }
+        token: { type: string }
+    WsSubscribe:
+      type: object
+      required: [type, gameId, scope]
+      properties:
+        type: { type: string, const: subscribe }
+        ref: { type: string, maxLength: 64, description: Echoed in the matching `subscribed` or `error` frame. }
+        gameId: { type: string }
+        scope: { $ref: '#/components/schemas/ChatScope' }
+        groupId: { type: string, format: uuid, description: Required for `group`. }
+    WsUnsubscribe:
+      type: object
+      required: [type, gameId, scope]
+      properties:
+        type: { type: string, const: unsubscribe }
+        gameId: { type: string }
+        scope: { $ref: '#/components/schemas/ChatScope' }
+        groupId: { type: string, format: uuid }
+    WsPing:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, const: ping }
+    WsClientMessage:
+      description: A frame sent by the client.
+      oneOf:
+        - $ref: '#/components/schemas/WsAuth'
+        - $ref: '#/components/schemas/WsSubscribe'
+        - $ref: '#/components/schemas/WsUnsubscribe'
+        - $ref: '#/components/schemas/WsPing'
+      discriminator:
+        propertyName: type
+        mapping:
+          auth: '#/components/schemas/WsAuth'
+          subscribe: '#/components/schemas/WsSubscribe'
+          unsubscribe: '#/components/schemas/WsUnsubscribe'
+          ping: '#/components/schemas/WsPing'
+    WsReady:
+      type: object
+      required: [type, userId]
+      properties:
+        type: { type: string, const: ready }
+        userId: { type: string, format: uuid }
+    WsSubscribed:
+      type: object
+      required: [type, gameId, scope]
+      properties:
+        type: { type: string, const: subscribed }
+        ref: { type: string }
+        gameId: { type: string }
+        scope: { $ref: '#/components/schemas/ChatScope' }
+        groupId: { type: [string, 'null'], format: uuid }
+    WsUnsubscribed:
+      type: object
+      required: [type, gameId, scope]
+      properties:
+        type: { type: string, const: unsubscribed }
+        gameId: { type: string }
+        scope: { $ref: '#/components/schemas/ChatScope' }
+        groupId: { type: [string, 'null'], format: uuid }
+    WsMessage:
+      type: object
+      required: [type, message]
+      properties:
+        type: { type: string, const: message }
+        message: { $ref: '#/components/schemas/ChatMessage' }
+    WsChatUnlocked:
+      type: object
+      required: [type, gameId]
+      description: Sent after an accepted result so the client can open chat without polling.
+      properties:
+        type: { type: string, const: chat_unlocked }
+        gameId: { type: string }
+    WsError:
+      type: object
+      required: [type, error]
+      properties:
+        type: { type: string, const: error }
+        ref: { type: string, description: Present when the error answers a frame that carried a `ref`. }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { $ref: '#/components/schemas/ErrorCode' }
+            message: { type: string }
+    WsPong:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, const: pong }
+    WsServerMessage:
+      description: A frame sent by the server.
+      oneOf:
+        - $ref: '#/components/schemas/WsReady'
+        - $ref: '#/components/schemas/WsSubscribed'
+        - $ref: '#/components/schemas/WsUnsubscribed'
+        - $ref: '#/components/schemas/WsMessage'
+        - $ref: '#/components/schemas/WsChatUnlocked'
+        - $ref: '#/components/schemas/WsError'
+        - $ref: '#/components/schemas/WsPong'
+      discriminator:
+        propertyName: type
+        mapping:
+          ready: '#/components/schemas/WsReady'
+          subscribed: '#/components/schemas/WsSubscribed'
+          unsubscribed: '#/components/schemas/WsUnsubscribed'
+          message: '#/components/schemas/WsMessage'
+          chat_unlocked: '#/components/schemas/WsChatUnlocked'
+          error: '#/components/schemas/WsError'
+          pong: '#/components/schemas/WsPong'
+
+    # ---- Devices --------------------------------------------------------------------------
+    RegisterDeviceRequest:
+      type: object
+      required: [fcmToken]
+      additionalProperties: false
+      properties:
+        fcmToken: { type: string, minLength: 1, maxLength: 4096 }
+        platform:
+          type: string
+          enum: [ANDROID, IOS, WEB]
+          default: ANDROID
