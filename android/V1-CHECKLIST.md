@@ -13,22 +13,22 @@ Status keys: `[x]` done · `[~]` in progress · `[ ]` open · **BLOCKED(@owner)*
 Each item ships with an in-memory fake behind a repository interface, so the backend can replace it one endpoint at a time.
 
 ### Auth and session
-- [ ] `AuthRepository` (start → verify OTP → session; sign out), fake accepts any 6-digit code
-- [ ] Session persisted (DataStore) so relaunch skips sign-in; start destination follows session
-- [ ] Two-step sign-in screen: email → code, with resend and error states
-- [ ] Profile screen: display name, streak, total points, sign out
+- [~] `AuthRepository` (start → verify OTP → session; sign out), fake accepts any 6-digit code
+- [~] Session persisted (DataStore) so relaunch skips sign-in; start destination follows session
+- [~] Two-step sign-in screen: email → code, with resend and error states
+- [~] Profile screen: display name, streak, total points, sign out
 
 ### Result capture outside the WebView
-- [ ] Android share target: `ACTION_SEND text/plain` opens the app with the shared text
-- [ ] "Paste result" flow from the clipboard (same intake screen as the share target)
-- [ ] `ShareTextGameMatcher`: guess which game a share text belongs to (unit tested per game); ask the user when unsure
-- [ ] "Open in browser" (Custom Tab) on the game screen for games the WebView can't handle (logins, NYT subscription), with share-back via the share target
+- [~] Android share target: `ACTION_SEND text/plain` opens the app with the shared text
+- [~] "Paste result" flow from the clipboard (same intake screen as the share target)
+- [~] `ShareTextGameMatcher`: guess which game a share text belongs to (unit tested per game); ask the user when unsure
+- [~] "Open in browser" (Custom Tab) on the game screen for games the WebView can't handle (logins, NYT subscription), with share-back via the share target
 
 ### Game WebView hardening
-- [ ] System back goes back in WebView history before leaving the screen
-- [ ] Loading progress, offline/error state with retry, pull to refresh or reload action
-- [ ] Persist cookies/storage so game progress and logins survive relaunch (`CookieManager` flush, DOM storage)
-- [ ] External links (outside the game's host) open in a Custom Tab, not inside the game
+- [~] System back goes back in WebView history before leaving the screen
+- [~] Loading progress, offline/error state with retry, pull to refresh or reload action
+- [~] Persist cookies/storage so game progress and logins survive relaunch (`CookieManager` flush, DOM storage)
+- [~] External links (outside the game's host) open in a Custom Tab, not inside the game
 
 ### Groups and clans
 - [ ] Create group: name + pick games (creator chooses)
@@ -54,16 +54,27 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 - [ ] Lint clean (`./gradlew lintDebug`) and wired into CI
 - [ ] Every screen has a loading, empty and error state
 
-## 2. Blocked on Backend — @Kai
+## 2. Backend (proposal built by Letsbecool + Claude; @Kai to review)
 
-- [ ] **BLOCKED(@Kai)** Backend stack + `backend/api/openapi.yaml`
-- [ ] **BLOCKED(@Kai)** HTTP client (Retrofit or Ktor + kotlinx.serialization), auth header, base URL per build type
-- [ ] **BLOCKED(@Kai)** Replace fakes endpoint by endpoint: auth, games, groups, results, leaderboards, chat
-- [ ] **BLOCKED(@Kai)** Offline-safe result submission: persist pending results, retry with WorkManager; idempotency on the server
-- [ ] **BLOCKED(@Kai)** Realtime chat transport (WebSocket / SSE / hosted)
-- [ ] **BLOCKED(@Kai)** Per-game day boundaries (`resetRule`) for "today" and streak display
-- [ ] **BLOCKED(@Kai)** Push: `POST /devices` + FCM ("your group is 4/6 done", chat replies); needs a Firebase project
-- [ ] **BLOCKED(@Kai)** Invite links: `/join/:code` domain → Android App Links (`assetlinks.json`)
+Kai hadn't picked a stack, so we built a proposal on branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests. Kai can keep, change or replace it.
+
+### Backend
+- [~] Scaffold, `backend/api/openapi.yaml` (full contract), DB schema, OTP auth, `/me`, `/games`, groups
+- [ ] Results: per-game share-text parsers, today's-puzzle validation, idempotency, scoring with config weights
+- [ ] Streaks, group bonus (rule is configurable; **@Kai** to define "most of a group plays at once"), per-game `resetRule`
+- [ ] Leaderboards: players / clans / group × day / week / all
+- [ ] Chat: REST history + WebSocket, unlock only after an accepted result
+- [ ] `/join/:code` invite page with `og:` tags
+- [ ] **BLOCKED(owner)** Real email provider for OTP (needs an account + API key)
+- [ ] **BLOCKED(owner)** Hosting + managed Postgres (Railway / Render?)
+- [ ] **BLOCKED(owner)** Push: Firebase project for FCM; `POST /devices` + sends
+
+### Android integration (unblocked once the spec lands)
+- [ ] HTTP client (Retrofit or Ktor + kotlinx.serialization) generated or hand-written from `openapi.yaml`; bearer token; base URL per build type
+- [ ] Replace fakes endpoint by endpoint: auth, games, groups, results, leaderboards, chat
+- [ ] Offline-safe result submission: persist pending results, retry with WorkManager
+- [ ] Realtime chat over the WebSocket
+- [ ] Invite links → Android App Links (`assetlinks.json` on the backend domain)
 
 ## 3. Blocked on design — @Mohikshit
 
