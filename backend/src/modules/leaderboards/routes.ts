@@ -24,7 +24,7 @@ export function registerLeaderboardRoutes(app: FastifyInstance, { ctx, requireAu
 
   app.get('/leaderboards/clans', auth, async (req) => {
     const q = parse(globalQuery, req.query);
-    return getClanLeaderboard(ctx, q.period, q.limit, q.offset);
+    return getClanLeaderboard(ctx, currentAuth(req).user.id, q.period, q.limit, q.offset);
   });
 
   app.get('/groups/:id/today', auth, async (req) => {
