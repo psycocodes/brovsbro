@@ -70,6 +70,51 @@ describe('POST /results unlocks chat', () => {
   });
 });
 
+describe('a request timezone is saved to the profile so chat and results agree on "today"', () => {
+  const profileTz = async (token: string) => (await t.api(token).get('/me')).body.timezone as string | null;
+
+  it('POST /results with a differing valid zone updates the profile, and chat follows', async () => {
+    const eli = await t.login('eli@example.com');
+    expect(await profileTz(eli.token)).toBeNull();
+    // Kiritimati is UTC+14: at 12:00Z it is already Dec 12 there, so Dec 11's puzzle is yesterday's.
+    const res = await submit(t.api(eli.token), 'wordle', wordleText(START, 3), { timezone: 'Pacific/Kiritimati' });
+    expect(res.body).toMatchObject({ accepted: true, chatUnlocked: false });
+    expect(await profileTz(eli.token)).toBe('Pacific/Kiritimati');
+    // Chat reads the profile timezone, so it agrees: still locked (it would be open on the UTC day).
+    expect((await t.api(eli.token).get('/chat/wordle/global')).status).toBe(403);
+    expect(await hasCompletedToday(ctx(), eli.user.id, 'wordle')).toBe(false);
+  });
+
+  it('GET /results/today with a differing valid zone updates the profile', async () => {
+    const fay = await t.login('fay@example.com');
+    await t.api(fay.token).patch('/me', { timezone: 'Asia/Kolkata' });
+    expect((await t.api(fay.token).get('/results/today?timezone=America/New_York')).status).toBe(200);
+    expect(await profileTz(fay.token)).toBe('America/New_York');
+  });
+
+  it('ignores an invalid zone: the request succeeds and the profile is untouched', async () => {
+    const gus = await t.login('gus@example.com');
+    const res = await submit(t.api(gus.token), 'wordle', wordleText(START, 3), { timezone: 'Mars/Olympus' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ accepted: true, chatUnlocked: true });
+    expect(await profileTz(gus.token)).toBeNull();
+
+    await t.api(gus.token).patch('/me', { timezone: 'Asia/Kolkata' });
+    expect((await t.api(gus.token).get('/results/today?timezone=nonsense')).status).toBe(200);
+    expect((await submit(t.api(gus.token), 'connections', 'x', { timezone: '' })).status).toBe(200);
+    expect(await profileTz(gus.token)).toBe('Asia/Kolkata');
+  });
+
+  it('leaves the profile alone when the zone is omitted or unchanged', async () => {
+    const hal = await t.login('hal@example.com');
+    await t.api(hal.token).patch('/me', { timezone: 'Europe/Paris' });
+    await submit(t.api(hal.token), 'wordle', wordleText(START, 3));
+    expect(await profileTz(hal.token)).toBe('Europe/Paris');
+    await submit(t.api(hal.token), 'wordle', wordleText(START, 3), { timezone: 'Europe/Paris' });
+    expect(await profileTz(hal.token)).toBe('Europe/Paris');
+  });
+});
+
 describe('chatDayStart follows the reset rule', () => {
   const noon = new Date('2026-12-11T12:00:00Z');
   it('LOCAL_MIDNIGHT uses the user timezone', () => {
