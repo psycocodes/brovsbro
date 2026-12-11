@@ -54,7 +54,8 @@ describe('join', () => {
     expect(first.status).toBe(200);
     expect(first.body.id).toBe(g.id);
     expect(first.body.memberCount).toBe(2);
-    expect(first.body.members.map((m: { displayName: string }) => m.displayName)).toEqual(['alice', 'bob']);
+    // Same-millisecond joins tie-break on a random user id, so compare as a set.
+    expect(first.body.members.map((m: { displayName: string }) => m.displayName).sort()).toEqual(['alice', 'bob']);
 
     const again = await t.api(bob).post('/groups/join', { inviteCode: g.inviteCode });
     expect(again.status).toBe(200);
