@@ -5,7 +5,9 @@ import com.brovsbro.app.data.model.Game
 import com.brovsbro.app.data.model.GroupDetail
 import com.brovsbro.app.data.model.GroupSummary
 import com.brovsbro.app.data.model.GroupTodayProgress
-import com.brovsbro.app.data.model.LeaderboardEntry
+import com.brovsbro.app.data.model.ClanLeaderboard
+import com.brovsbro.app.data.model.Period
+import com.brovsbro.app.data.model.PlayerLeaderboard
 import kotlinx.coroutines.flow.StateFlow
 
 /** Catalog of games and their per-game config. Source of truth: backend. */
@@ -46,12 +48,18 @@ interface GroupRepository {
     suspend fun leave(groupId: String)
 }
 
+/**
+ * Leaderboards (`GET /leaderboards/players`, `/leaderboards/clans`, `/groups/{id}/leaderboard`).
+ * Ranking, points and streaks are the backend's; `limit`/`offset` page the entries (default 50).
+ * Throws [com.brovsbro.app.data.model.LeaderboardException] on expected failures.
+ */
 interface LeaderboardRepository {
-    suspend fun globalPlayers(): List<LeaderboardEntry>
-    suspend fun clans(): List<LeaderboardEntry>
+    suspend fun players(period: Period, limit: Int = 50, offset: Int = 0): PlayerLeaderboard
 
-    /** `GET /groups/{id}/leaderboard` */
-    suspend fun groupBoard(groupId: String): List<LeaderboardEntry>
+    suspend fun clans(period: Period, limit: Int = 50, offset: Int = 0): ClanLeaderboard
+
+    /** My group's members ranked for [period]. */
+    suspend fun groupBoard(groupId: String, period: Period = Period.ALL): PlayerLeaderboard
 }
 
 interface ResultRepository {

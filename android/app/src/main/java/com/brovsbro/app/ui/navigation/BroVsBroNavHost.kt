@@ -152,7 +152,9 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
                 val groupId = requireNotNull(entry.arguments?.getString(Routes.ARG_GROUP_ID))
                 GroupDetailScreen(groupId = groupId, onBack = { navController.popBackStack() })
             }
-            composable(Routes.LEADERBOARD) { LeaderboardScreen() }
+            composable(Routes.LEADERBOARD) {
+                LeaderboardScreen(onOpenGroups = { navController.navigateToTab(Routes.GROUPS) })
+            }
             composable(
                 Routes.GAME,
                 arguments = listOf(navArgument(Routes.ARG_GAME_ID) { type = NavType.StringType }),

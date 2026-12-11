@@ -3,10 +3,7 @@ package com.brovsbro.app.data.fake
 import com.brovsbro.app.data.model.CapturedResult
 import com.brovsbro.app.data.model.CompletionSignal.SHARE_TEXT
 import com.brovsbro.app.data.model.Game
-import com.brovsbro.app.data.model.LeaderboardEntry
 import com.brovsbro.app.data.repository.GameRepository
-import com.brovsbro.app.data.repository.GroupRepository
-import com.brovsbro.app.data.repository.LeaderboardRepository
 import com.brovsbro.app.data.repository.ResultRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,31 +39,6 @@ class FakeGameRepository : GameRepository {
 
     override suspend fun games(): List<Game> = catalog
     override suspend fun game(id: String): Game? = catalog.firstOrNull { it.id == id }
-}
-
-/** [groups], when given, makes [groupBoard] list the real (fake) members of that group. */
-class FakeLeaderboardRepository(private val groups: GroupRepository? = null) : LeaderboardRepository {
-    override suspend fun groupBoard(groupId: String): List<LeaderboardEntry> {
-        val members = groups?.detail(groupId)?.members ?: return emptyList()
-        // Canned numbers: only the ordering/shape matters until the backend scores things.
-        return members
-            .map { it to (it.displayName.hashCode().and(0xFF) * 4 + it.doneToday * 10) }
-            .sortedByDescending { (_, points) -> points }
-            .mapIndexed { index, (member, points) ->
-                LeaderboardEntry(index + 1, member.displayName, points, streakDays = 1 + points % 12)
-            }
-    }
-
-    override suspend fun globalPlayers(): List<LeaderboardEntry> = listOf(
-        LeaderboardEntry(1, "kai", 1240, 21),
-        LeaderboardEntry(2, "mohikshit", 1185, 9),
-        LeaderboardEntry(3, "letsbecool", 1102, 14),
-    )
-
-    override suspend fun clans(): List<LeaderboardEntry> = listOf(
-        LeaderboardEntry(1, "Hostel 4B", 5480, 30),
-        LeaderboardEntry(2, "CSE Night Owls", 5012, 12),
-    )
 }
 
 class FakeResultRepository : ResultRepository {
