@@ -1,8 +1,12 @@
 import cors from '@fastify/cors';
+import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { AppContext, RouteDeps } from './context.js';
 import { registerErrorHandling } from './lib/errors.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
+import { registerChat, type ChatOptions } from './modules/chat/index.js';
+import { registerDeviceRoutes } from './modules/devices/routes.js';
+import { registerInviteRoutes } from './modules/invite/routes.js';
 import { registerGameRoutes } from './modules/games/routes.js';
 import { registerGroupRoutes } from './modules/groups/routes.js';
 import { registerHealthRoutes } from './modules/health/routes.js';
@@ -14,6 +18,10 @@ export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
   /** Allowed CORS origins; `*` or omitted means any origin. */
   corsOrigins?: string[];
+  /** Web app base URL for the invite page's browser fallback link. */
+  webAppUrl?: string;
+  /** Chat realtime knobs (pub/sub implementation, socket timeouts). Tests shorten the timeouts. */
+  chat?: ChatOptions;
 }
 
 /**
@@ -31,13 +39,20 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   });
 
+  // Small frame cap: clients only send auth/subscribe/ping; chat text goes over REST.
+  await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
+
   const deps: RouteDeps = { ctx, requireAuth: makeRequireAuth(ctx) };
   registerHealthRoutes(app, deps);
   registerAuthRoutes(app, deps);
   registerUserRoutes(app, deps);
   registerGameRoutes(app);
   registerGroupRoutes(app, deps);
-  // TODO(next): results, leaderboards, chat (+ /chat/ws), devices. See api/openapi.yaml.
+  registerDeviceRoutes(app, deps);
+  registerInviteRoutes(app, deps, { webAppUrl: opts.webAppUrl ?? 'http://localhost:5173' });
+  // Chat: REST + WebSocket. Other modules push events through `app.chat` (see chat/index.ts).
+  registerChat(app, deps, opts.chat);
+  // TODO(next): results, leaderboards. See api/openapi.yaml.
 
   return app;
 }
