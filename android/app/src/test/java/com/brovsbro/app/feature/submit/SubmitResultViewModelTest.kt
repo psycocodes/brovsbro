@@ -3,6 +3,7 @@ package com.brovsbro.app.feature.submit
 import com.brovsbro.app.data.fake.FakeGameRepository
 import com.brovsbro.app.data.model.CaptureSource
 import com.brovsbro.app.data.model.CapturedResult
+import com.brovsbro.app.data.model.SubmitOutcome
 import com.brovsbro.app.data.repository.ResultRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,12 +27,16 @@ class SubmitResultViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
 
-    private class RecordingResults(private val failWith: Exception? = null) : ResultRepository {
+    private class RecordingResults(
+        private val failWith: Exception? = null,
+        private val outcome: SubmitOutcome = SubmitOutcome.Accepted(score = 60, duplicate = false, chatUnlocked = true),
+    ) : ResultRepository {
         val submitted = mutableListOf<CapturedResult>()
         override val completedToday: StateFlow<Set<String>> = MutableStateFlow(emptySet())
-        override suspend fun submit(result: CapturedResult) {
+        override suspend fun submit(result: CapturedResult): SubmitOutcome {
             failWith?.let { throw it }
             submitted += result
+            return outcome
         }
     }
 
@@ -122,8 +127,34 @@ class SubmitResultViewModelTest {
         assertEquals(SubmitStatus.Submitting, vm.state.value.status)
         advanceUntilIdle()
 
-        assertEquals(SubmitStatus.Submitted, vm.state.value.status)
+        assertEquals(
+            SubmitStatus.Submitted(SubmitOutcome.Accepted(score = 60, duplicate = false, chatUnlocked = true)),
+            vm.state.value.status,
+        )
         assertEquals(listOf(CapturedResult("wordle", wordle, CaptureSource.PASTE, 42L)), results.submitted)
+        assertFalse(vm.state.value.canSubmit)
+    }
+
+    @Test
+    fun `outcome texts for score, duplicate, no score and offline`() {
+        assertEquals("Submitted · 85 pts", SubmitOutcome.Accepted(85, duplicate = false, chatUnlocked = true).summary())
+        assertEquals("Already submitted", SubmitOutcome.Accepted(85, duplicate = true, chatUnlocked = true).summary())
+        assertEquals("Submitted", SubmitOutcome.Accepted(null, duplicate = false, chatUnlocked = true).summary())
+        assertEquals("Saved — will send when you're back online", SubmitOutcome.QueuedOffline.summary())
+        assertTrue(SubmitOutcome.Accepted(1, duplicate = false, chatUnlocked = true).unlocksChat)
+        assertFalse(SubmitOutcome.Accepted(1, duplicate = false, chatUnlocked = false).unlocksChat)
+        assertFalse(SubmitOutcome.QueuedOffline.unlocksChat)
+    }
+
+    @Test
+    fun `a queued submit ends in the submitted state with the offline outcome`() = runTest(dispatcher) {
+        val vm = vm(wordle, results = RecordingResults(outcome = SubmitOutcome.QueuedOffline))
+        advanceUntilIdle()
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(SubmitStatus.Submitted(SubmitOutcome.QueuedOffline), vm.state.value.status)
         assertFalse(vm.state.value.canSubmit)
     }
 

@@ -3,6 +3,7 @@ package com.brovsbro.app.data.remote
 import com.brovsbro.app.data.model.CapturedResult
 import com.brovsbro.app.data.model.ResultException
 import com.brovsbro.app.data.model.Session
+import com.brovsbro.app.data.model.SubmitOutcome
 import com.brovsbro.app.data.repository.ResultRepository
 import java.time.ZoneId
 import java.util.UUID
@@ -23,8 +24,8 @@ import kotlinx.coroutines.sync.withLock
  *   signs in (app start included) and on request ([refresh], e.g. on a `chat_unlocked` frame). It is
  *   emptied on sign-out.
  * - A submit that fails with an IO error is queued in [pending] and retried through [scheduler]
- *   (WorkManager, network-connected). The call then returns normally: from the player's view the
- *   result is captured. Server-side idempotency makes retries safe.
+ *   (WorkManager, network-connected). The call then returns [SubmitOutcome.QueuedOffline]: from the
+ *   player's view the result is captured. Server-side idempotency makes retries safe.
  * - A server answer of `accepted: false` throws [ResultException.Rejected].
  *
  * [session] supplies the current user; [scope] must outlive the repository.
@@ -57,7 +58,7 @@ class RemoteResultRepository(
         }
     }
 
-    override suspend fun submit(result: CapturedResult) {
+    override suspend fun submit(result: CapturedResult): SubmitOutcome {
         val userId = session.value?.user?.id ?: throw ResultException.NotSignedIn()
         val request = result.toRequest(timezoneId())
         val response = try {
@@ -65,11 +66,11 @@ class RemoteResultRepository(
         } catch (e: ApiException.Io) {
             pending.add(PendingResult(UUID.randomUUID().toString(), userId, request, clock()))
             scheduler.schedule()
-            return
+            return SubmitOutcome.QueuedOffline
         } catch (e: ApiException.Http) {
             throw e.toResultException()
         }
-        onResponse(request.gameId, response)
+        return onResponse(request.gameId, response)
     }
 
     override suspend fun refresh() {
@@ -114,11 +115,12 @@ class RemoteResultRepository(
         !retryLater
     }
 
-    private suspend fun onResponse(gameId: String, response: SubmitResultResponseDto) {
+    private suspend fun onResponse(gameId: String, response: SubmitResultResponseDto): SubmitOutcome {
         if (!response.accepted) throw ResultException.Rejected(response.reason)
         // Unlock the UI right away, then let the server's list be the truth.
         if (response.chatUnlocked) completed.value = completed.value + gameId
         refresh()
+        return SubmitOutcome.Accepted(response.score?.points, response.duplicate, response.chatUnlocked)
     }
 
     private companion object {

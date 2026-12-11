@@ -3,6 +3,7 @@ package com.brovsbro.app.data.fake
 import com.brovsbro.app.data.model.CapturedResult
 import com.brovsbro.app.data.model.CompletionSignal.SHARE_TEXT
 import com.brovsbro.app.data.model.Game
+import com.brovsbro.app.data.model.SubmitOutcome
 import com.brovsbro.app.data.repository.GameRepository
 import com.brovsbro.app.data.repository.ResultRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +46,10 @@ class FakeResultRepository : ResultRepository {
     private val completed = MutableStateFlow<Set<String>>(emptySet())
     override val completedToday: StateFlow<Set<String>> = completed.asStateFlow()
 
-    override suspend fun submit(result: CapturedResult) {
+    override suspend fun submit(result: CapturedResult): SubmitOutcome {
+        val duplicate = result.gameId in completed.value
         completed.update { it + result.gameId }
+        // The fake does no scoring.
+        return SubmitOutcome.Accepted(score = null, duplicate = duplicate, chatUnlocked = true)
     }
 }

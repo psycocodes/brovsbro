@@ -1,5 +1,14 @@
 package com.brovsbro.app.data.model
 
+/** What happened to a result handed to `ResultRepository.submit` (rejections are [ResultException.Rejected]). */
+sealed interface SubmitOutcome {
+    /** The server read and counted it. [score] is the points it earned (null if it reported none); [duplicate] means it already had this puzzle. */
+    data class Accepted(val score: Int?, val duplicate: Boolean, val chatUnlocked: Boolean) : SubmitOutcome
+
+    /** No connection: queued on the device and sent when the network is back. */
+    data object QueuedOffline : SubmitOutcome
+}
+
 /** Typed failures for `POST /results`; real API repos map HTTP errors and rejections onto these. */
 sealed class ResultException(message: String) : Exception(message) {
     /** The server read the request but did not count the result (`accepted: false`). [reason] is the wire value. */

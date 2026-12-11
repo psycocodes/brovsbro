@@ -8,6 +8,7 @@ import com.brovsbro.app.data.model.GroupTodayProgress
 import com.brovsbro.app.data.model.ClanLeaderboard
 import com.brovsbro.app.data.model.Period
 import com.brovsbro.app.data.model.PlayerLeaderboard
+import com.brovsbro.app.data.model.SubmitOutcome
 import kotlinx.coroutines.flow.StateFlow
 
 /** Catalog of games and their per-game config. Source of truth: backend. */
@@ -66,8 +67,11 @@ interface ResultRepository {
     /** Game ids the current user has finished today. Drives chat unlock in the UI. */
     val completedToday: StateFlow<Set<String>>
 
-    /** Sends the captured share text to the backend, which parses and scores it. */
-    suspend fun submit(result: CapturedResult)
+    /**
+     * Sends the captured share text to the backend, which parses and scores it. Returns what happened;
+     * a result the server read but did not count throws [com.brovsbro.app.data.model.ResultException.Rejected].
+     */
+    suspend fun submit(result: CapturedResult): SubmitOutcome
 
     /** Re-reads [completedToday] from the backend (`GET /results/today`). No-op for in-memory fakes; never throws. */
     suspend fun refresh() {}

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.brovsbro.app.data.model.CaptureSource
 import com.brovsbro.app.data.model.CapturedResult
 import com.brovsbro.app.data.model.Game
+import com.brovsbro.app.data.model.SubmitOutcome
 import com.brovsbro.app.data.repository.GameRepository
 import com.brovsbro.app.data.repository.ResultRepository
 import com.brovsbro.app.game.GameMatch
@@ -20,7 +21,8 @@ import kotlinx.coroutines.launch
 sealed interface SubmitStatus {
     data object Idle : SubmitStatus
     data object Submitting : SubmitStatus
-    data object Submitted : SubmitStatus
+    /** [outcome] says whether it counted, was already in, or is waiting for the network. */
+    data class Submitted(val outcome: SubmitOutcome) : SubmitStatus
     data class Failed(val message: String) : SubmitStatus
 }
 
@@ -38,11 +40,11 @@ data class SubmitResultUiState(
     val selectedGame: Game? get() = games.firstOrNull { it.id == selectedGameId }
 
     /** Picker shows when nothing is selected (unknown/ambiguous text) or the player asked to change. */
-    val showPicker: Boolean get() = !loading && status != SubmitStatus.Submitted && (selectedGame == null || pickerRequested)
+    val showPicker: Boolean get() = !loading && status !is SubmitStatus.Submitted && (selectedGame == null || pickerRequested)
 
     val canSubmit: Boolean
         get() = !loading && text.isNotBlank() && selectedGame != null &&
-            status != SubmitStatus.Submitting && status != SubmitStatus.Submitted
+            status != SubmitStatus.Submitting && status !is SubmitStatus.Submitted
 }
 
 /**
@@ -94,8 +96,7 @@ class SubmitResultViewModel(
         _state.update { it.copy(status = SubmitStatus.Submitting) }
         viewModelScope.launch {
             val status = try {
-                results.submit(CapturedResult(gameId, current.text, source, clock()))
-                SubmitStatus.Submitted
+                SubmitStatus.Submitted(results.submit(CapturedResult(gameId, current.text, source, clock())))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -37,6 +37,8 @@ import com.brovsbro.app.data.model.CaptureSource
 import com.brovsbro.app.data.model.CapturedResult
 import com.brovsbro.app.data.model.CompletionSignal
 import com.brovsbro.app.data.model.Game
+import com.brovsbro.app.data.model.SubmitOutcome
+import com.brovsbro.app.feature.submit.summary
 import com.brovsbro.app.data.repository.GameRepository
 import com.brovsbro.app.data.repository.ResultRepository
 import com.brovsbro.app.game.GameWebView
@@ -67,11 +69,16 @@ class GameViewModel(
         viewModelScope.launch { _game.value = games.game(gameId) }
     }
 
+    private val _outcome = MutableStateFlow<SubmitOutcome?>(null)
+
+    /** What the last capture came to (score, already in, or queued offline); null until one is submitted. */
+    val outcome: StateFlow<SubmitOutcome?> = _outcome.asStateFlow()
+
     fun onResultCaptured(result: CapturedResult) {
         viewModelScope.launch {
             // Fire and forget: a rejected result must not crash the screen; `done` follows completedToday.
             try {
-                results.submit(result)
+                _outcome.value = results.submit(result)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -93,6 +100,7 @@ fun GameScreen(gameId: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
     }
     val game by vm.game.collectAsStateWithLifecycle()
     val done by vm.done.collectAsStateWithLifecycle()
+    val outcome by vm.outcome.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val webState = remember(gameId) { GameWebViewState() }
@@ -132,7 +140,8 @@ fun GameScreen(gameId: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).navigationBarsPadding()) {
-            if (done) DoneBanner(onOpenChat)
+            if (done) DoneBanner(outcome, onOpenChat)
+            else if (outcome == SubmitOutcome.QueuedOffline) QueuedBanner()
             if (showShareBackHint && !done) ShareBackHint(onDismiss = { showShareBackHint = false })
             val current = game
             if (current == null) {
@@ -151,12 +160,29 @@ fun GameScreen(gameId: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
 }
 
 @Composable
-private fun DoneBanner(onOpenChat: () -> Unit) {
+private fun DoneBanner(outcome: SubmitOutcome?, onOpenChat: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text("Result captured. Chat unlocked.", style = MaterialTheme.typography.bodyMedium)
+            // Show the points only for a fresh score; a duplicate or an older result keeps the plain text.
+            val points = (outcome as? SubmitOutcome.Accepted)?.takeIf { !it.duplicate }?.score
+            Text(
+                if (points != null) "Result captured · $points pts. Chat unlocked." else "Result captured. Chat unlocked.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
             TextButton(onClick = onOpenChat) { Text("Open chat") }
         }
+    }
+}
+
+@Composable
+private fun QueuedBanner() {
+    // PLACEHOLDER styling until there is a design spec.
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            SubmitOutcome.QueuedOffline.summary(),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
     }
 }
 
