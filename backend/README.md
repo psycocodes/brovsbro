@@ -67,7 +67,7 @@ To add an area (results, leaderboards, chat, devices): create `src/modules/<area
 
 ## Endpoints
 
-Implemented now: `GET /health`, `POST /auth/start`, `POST /auth/verify`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `GET /games`, `POST /groups`, `POST /groups/join`, `GET /groups`, `GET /groups/{id}`, `PATCH /groups/{id}`, `GET /groups/{id}/today`, `GET /groups/{id}/leaderboard`, `POST /results`, `GET /results/today`, `GET /leaderboards/players`, `GET /leaderboards/clans`, `GET`/`POST /chat/{gameId}/{scope}`, `GET /chat/ws` (WebSocket), `POST /devices`, `GET /join/{code}`. Nothing is spec-only any more.
+Implemented now: `GET /health`, `POST /auth/start`, `POST /auth/verify`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `GET /games`, `POST /groups`, `POST /groups/join`, `GET /groups`, `GET /groups/{id}`, `PATCH /groups/{id}`, `POST /groups/{id}/leave`, `GET /groups/{id}/today`, `GET /groups/{id}/leaderboard`, `POST /results`, `GET /results/today`, `GET /leaderboards/players`, `GET /leaderboards/clans`, `GET`/`POST /chat/{gameId}/{scope}`, `GET /chat/ws` (WebSocket), `POST /devices`, `GET /join/{code}`. Nothing is spec-only any more.
 
 ## Chat
 
@@ -113,7 +113,9 @@ Without a result the subscribe frame answers `CHAT_LOCKED`, which is also a fine
 - **Games table:** the catalog stays in code (source of truth); the `games` table mirrors ids so foreign keys work, and is upserted on boot.
 - **Realtime chat:** WebSocket at `/chat/ws`, first-frame auth (browsers cannot set headers), REST is the only write path. See "Chat" above and the spec. Chat is gated on `hasCompletedToday` (temporary UTC-day logic until the results module lands).
 - **Not in the handout, added:** `POST /auth/logout`, `GET /groups/{id}`, `PATCH /me` (`displayName`, `timezone`), `GET /join/{code}` preview page (handout section 3), and `platform` on `POST /devices`.
-- **Not decided:** leaving or removing members from a group, group size caps. (Group bonus, streak rules and unparseable-result policy now have defaults, see below and the open questions.)
+- **Leaving a group:** `POST /groups/{id}/leave` (204; non-members 404). The creator leaving passes `created_by` to the earliest-joined remaining member (ties on user id); the last member leaving deletes the group and cascades its games, memberships and group chat. Results are kept and boards read current membership. The group row is locked `FOR UPDATE` in the transaction so concurrent leaves cannot orphan a group. Rejoining is just `POST /groups/join` again.
+- **`GroupMember.doneToday`:** number of the group's games the member has an accepted result for on their own current game-day (`completedGamesToday` in `modules/results/service.ts`: each game's reset rule in the member's profile timezone, `UNPARSEABLE_COUNTS_AS_DONE` honoured, same predicate as chat unlock). Returned wherever `Group.members` is (create, join, get, patch).
+- **Not decided:** removing other members from a group (kick), group size caps. (Group bonus, streak rules and unparseable-result policy now have defaults, see below and the open questions.)
 
 ## Results, scoring, streaks and the group bonus
 
@@ -165,3 +167,5 @@ Text that is clearly another game's share (for example Wordle text sent as Conne
 11. **Board windows** use submission time in UTC; a player in a far-east timezone can see an early-morning result count toward the previous UTC day.
 12. **Handled: clan board `me` and "which clans are mine".** `GET /leaderboards/clans` now returns `isMine` on every entry and a top-level `me` (the caller's best-ranked clan with its real rank, or null), mirroring the players board, so Android can pin a clan outside the top N. Membership is current membership; a caller in several clans gets the best-ranked one in `me`.
 13. **Handled: timezone disagreement between results and chat.** Chat unlock reads the profile timezone while `POST /results` / `GET /results/today` accepted a per-request `timezone`, so the two could disagree about "today". Now a valid IANA `timezone` on either endpoint that differs from the stored profile timezone is saved to the profile (`resolveTimezone` in `modules/results/service.ts`), so both read the same value. An invalid zone is ignored and never fails the request (`PATCH /me` still rejects one with 400). A client that sends a temporary zone (travelling, say) therefore changes the profile; send it only when the device zone really changed.
+14. **Handled: leaving a group.** `POST /groups/{id}/leave` exists, with creator hand-off to the earliest-joined remaining member and deletion of an emptied group (see "Decisions to review"). Open: should a creator be able to leave while others remain without choosing the successor, and should there be a kick endpoint?
+15. **Handled: per-member progress in the group view.** `GroupMember.doneToday` gives each member's finished-game count for their own current game-day, so the group screen no longer needs a call per member. Note `GET /groups/{id}/today` (`membersDone`) does not yet apply `UNPARSEABLE_COUNTS_AS_DONE` when it is turned off; `doneToday` and chat do.
