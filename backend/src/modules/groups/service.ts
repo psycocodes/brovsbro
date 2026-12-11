@@ -1,8 +1,9 @@
-import { asc, count, eq, inArray, and } from 'drizzle-orm';
+import { asc, count, eq, inArray, and, ne } from 'drizzle-orm';
 import { gameOrder, isGameId } from '../../config/games.js';
 import type { AppContext } from '../../context.js';
 import type { Db } from '../../db/client.js';
 import { groupGames, groupMembers, groups, users } from '../../db/schema.js';
+import { completedGamesToday } from '../results/service.js';
 import { generateInviteCode, normalizeInviteCode } from '../../lib/crypto.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 
@@ -19,6 +20,8 @@ export interface GroupMember {
   displayName: string;
   isCreator: boolean;
   joinedAt: string;
+  /** How many of the group's games this member has finished on their own current game-day. */
+  doneToday: number;
 }
 
 export interface Group extends GroupSummary {
@@ -69,7 +72,8 @@ async function loadSummaries(db: Db, groupIds: string[]): Promise<GroupSummary[]
   });
 }
 
-async function loadDetail(db: Db, groupId: string): Promise<Group> {
+async function loadDetail(ctx: AppContext, groupId: string): Promise<Group> {
+  const db = ctx.db;
   const [[summary], [row], memberRows] = await Promise.all([
     loadSummaries(db, [groupId]),
     db.select().from(groups).where(eq(groups.id, groupId)),
@@ -77,6 +81,7 @@ async function loadDetail(db: Db, groupId: string): Promise<Group> {
       .select({
         userId: users.id,
         displayName: users.displayName,
+        timezone: users.timezone,
         joinedAt: groupMembers.joinedAt,
       })
       .from(groupMembers)
@@ -85,6 +90,7 @@ async function loadDetail(db: Db, groupId: string): Promise<Group> {
       .orderBy(asc(groupMembers.joinedAt), asc(users.id)),
   ]);
   if (!summary || !row) throw notFound('Group not found');
+  const done = await completedGamesToday(db, ctx.now(), memberRows, summary.gameIds);
   return {
     ...summary,
     inviteCode: row.inviteCode,
@@ -95,6 +101,7 @@ async function loadDetail(db: Db, groupId: string): Promise<Group> {
       displayName: m.displayName,
       isCreator: m.userId === row.createdBy,
       joinedAt: m.joinedAt.toISOString(),
+      doneToday: done.get(m.userId)?.size ?? 0,
     })),
   };
 }
@@ -138,7 +145,7 @@ export async function createGroup(
     }
     throw new Error('Could not allocate a unique invite code');
   });
-  return loadDetail(ctx.db, groupId);
+  return loadDetail(ctx, groupId);
 }
 
 export async function joinGroup(ctx: AppContext, userId: string, rawCode: string): Promise<Group> {
@@ -152,7 +159,7 @@ export async function joinGroup(ctx: AppContext, userId: string, rawCode: string
     .insert(groupMembers)
     .values({ groupId: group.id, userId, joinedAt: ctx.now() })
     .onConflictDoNothing();
-  return loadDetail(ctx.db, group.id);
+  return loadDetail(ctx, group.id);
 }
 
 export async function listMyGroups(ctx: AppContext, userId: string): Promise<GroupSummary[]> {
@@ -167,7 +174,7 @@ export async function listMyGroups(ctx: AppContext, userId: string): Promise<Gro
 
 export async function getGroup(ctx: AppContext, userId: string, groupId: string): Promise<Group> {
   await requireMember(ctx.db, groupId, userId);
-  return loadDetail(ctx.db, groupId);
+  return loadDetail(ctx, groupId);
 }
 
 export async function updateGroup(
@@ -193,5 +200,38 @@ export async function updateGroup(
       await tx.insert(groupGames).values(gameIds.map((gameId) => ({ groupId, gameId })));
     }
   });
-  return loadDetail(ctx.db, groupId);
+  return loadDetail(ctx, groupId);
+}
+
+/**
+ * Removes the caller from the group. The creator role passes to the earliest-joined remaining
+ * member; the last member leaving deletes the group (games, members and chat rows cascade). The
+ * leaver's results stay. Non-members get 404.
+ */
+export async function leaveGroup(ctx: AppContext, userId: string, groupId: string): Promise<void> {
+  await ctx.db.transaction(async (tx: Tx) => {
+    // Lock the group row so concurrent leaves serialise (last-member detection, hand-off).
+    const [group] = await tx.select().from(groups).where(eq(groups.id, groupId)).for('update');
+    if (!group) throw notFound('Group not found');
+    const [mine] = await tx
+      .select({ userId: groupMembers.userId })
+      .from(groupMembers)
+      .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)));
+    if (!mine) throw notFound('Group not found');
+
+    const [next] = await tx
+      .select({ userId: groupMembers.userId })
+      .from(groupMembers)
+      .where(and(eq(groupMembers.groupId, groupId), ne(groupMembers.userId, userId)))
+      .orderBy(asc(groupMembers.joinedAt), asc(groupMembers.userId))
+      .limit(1);
+    if (!next) {
+      await tx.delete(groups).where(eq(groups.id, groupId));
+      return;
+    }
+    await tx.delete(groupMembers).where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)));
+    if (group.createdBy === userId) {
+      await tx.update(groups).set({ createdBy: next.userId }).where(eq(groups.id, groupId));
+    }
+  });
 }
