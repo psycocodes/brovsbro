@@ -20,6 +20,7 @@ const app = await buildApp({
   },
   logger: { level: env.LOG_LEVEL },
   corsOrigins: env.CORS_ORIGINS.split(',').map((s) => s.trim()),
+  webAppUrl: env.WEB_APP_URL,
 });
 
 if (!env.DATABASE_URL) app.log.warn('DATABASE_URL not set: using embedded PGlite in %s', env.DATA_DIR);
