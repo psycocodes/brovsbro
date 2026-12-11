@@ -3,3 +3,12 @@
 -keepclassmembers class com.brovsbro.app.game.ResultCaptureBridge {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# kotlinx.serialization: keep generated serializers of the wire DTOs (data/remote).
+-keepclassmembers class com.brovsbro.app.data.remote.** {
+    *** Companion;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.brovsbro.app.data.remote.**$$serializer { *; }
+# Retrofit reads the service interface's generic signatures reflectively.
+-keep,allowobfuscation interface com.brovsbro.app.data.remote.BroVsBroApi
