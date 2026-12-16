@@ -24,7 +24,12 @@ object Routes {
     // Distinct prefixes so "group-create" can never be read as a {groupId}.
     const val ARG_GROUP_ID = "groupId"
     const val GROUP_CREATE = "group-create"
-    const val GROUP_JOIN = "group-join"
+    const val ARG_INVITE_CODE = "code"
+    /** Optional [ARG_INVITE_CODE] prefills the code (invite links). Navigate with [groupJoin]. */
+    const val GROUP_JOIN = "group-join?$ARG_INVITE_CODE={$ARG_INVITE_CODE}"
+
+    /** [inviteCode] must be a normalized invite code (letters and digits only), so it needs no URI encoding. */
+    fun groupJoin(inviteCode: String = "") = "group-join?$ARG_INVITE_CODE=$inviteCode"
     const val GROUP_DETAIL = "group/{$ARG_GROUP_ID}"
 
     fun groupDetail(groupId: String) = "group/$groupId"
