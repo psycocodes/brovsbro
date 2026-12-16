@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.http.SslError
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -24,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -44,6 +46,7 @@ import com.brovsbro.app.ui.components.PlaceholderNote
  * Behaviour:
  * - System back walks the WebView history first (see [GameWebViewState.canGoBack]).
  * - A progress bar shows while loading; a main-frame load failure shows an error with Retry.
+ * - If the page's renderer crashes, the same error shows and Retry builds a new WebView.
  * - Cookies and DOM storage persist across launches (game progress, NYT logins); cookies are
  *   flushed to disk on pause/dispose.
  * - Main-frame navigations to a different site than [url] open in a Custom Tab
@@ -74,7 +77,7 @@ fun GameWebView(
     // Lint false positive: ResultCaptureBridge.onResult is annotated @JavascriptInterface, but lint
     // cannot see through the Kotlin generic argument here.
     @SuppressLint("JavascriptInterface")
-    val webView = remember(gameId) {
+    val webView = remember(gameId, state.generation) {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true // games keep streaks/state in localStorage
@@ -142,6 +145,11 @@ fun GameWebView(
                     handler.cancel() // never proceed past a bad certificate
                     state.error = GameLoadError(error.url, offline = false, description = "Secure connection failed")
                 }
+
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    state.onRendererGone()
+                    return true // handled: without this the system kills the whole app
+                }
             }
 
             state.attach(this, url)
@@ -153,21 +161,23 @@ fun GameWebView(
 
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         CookieManager.getInstance().flush()
-        webView.onPause()
+        if (!state.crashed) webView.onPause()
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { webView.onResume() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!state.crashed) webView.onResume() }
 
     DisposableEffect(webView) {
         onDispose {
             CookieManager.getInstance().flush()
-            state.detach()
-            webView.stopLoading()
+            state.detach(webView)
             webView.destroy()
         }
     }
 
     Box(modifier) {
-        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+        // key: AndroidView keeps its first view, so a replaced WebView needs a new one.
+        if (!state.crashed) {
+            key(webView) { AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize()) }
+        }
 
         if (state.isLoading) {
             LinearProgressIndicator(
