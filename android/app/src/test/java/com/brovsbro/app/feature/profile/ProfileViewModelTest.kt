@@ -158,4 +158,18 @@ class ProfileViewModelTest {
         assertNull(vm.state.value.user)
         assertFalse(vm.state.value.canSave)
     }
+
+    @Test
+    fun `sign out also clears the google state`() = runTest {
+        var cleared = 0
+        val auth = ScriptedAuth(me)
+        val vm = ProfileViewModel(auth, clearGoogleState = { cleared++ })
+        advanceUntilIdle()
+
+        vm.signOut()
+        advanceUntilIdle()
+
+        assertEquals(1, cleared)
+        assertTrue(auth.signedOut)
+    }
 }

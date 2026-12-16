@@ -83,6 +83,70 @@ class RemoteAuthRepositoryTest {
     }
 
     @Test
+    fun `google sign-in posts the id token without a bearer, stores the session and sends the time zone`() = runBlocking {
+        val store = InMemorySessionStore(signedIn) // a stale token must not be sent on this call
+        val auth = repo(store)
+        withTimeout(5_000) { auth.session.first { it != null } }
+        rig.json("""{"token":"bvb_google","user":${Fixtures.user}}""")
+        rig.json(Fixtures.user)
+
+        auth.signInWithGoogle("eyJ.id.token")
+
+        val login = rig.request()
+        assertEquals("POST", login.method)
+        assertEquals("/auth/google", login.url.encodedPath)
+        assertEquals("""{"idToken":"eyJ.id.token"}""", login.body!!.utf8())
+        assertNull(login.headers["Authorization"])
+        assertNull(login.headers[NO_AUTH_HEADER])
+        val patch = rig.request()
+        assertEquals("PATCH", patch.method)
+        assertEquals("""{"timezone":"Asia/Kolkata"}""", patch.body!!.utf8())
+        assertEquals("Bearer bvb_google", patch.headers["Authorization"])
+
+        assertEquals("bvb_google", auth.session.value?.token)
+        assertEquals("bvb_google", store.session.first()?.token)
+    }
+
+    @Test
+    fun `google sign-in errors map to typed exceptions and do not sign out`() = runBlocking {
+        val store = InMemorySessionStore(signedIn)
+        val auth = repo(store)
+        withTimeout(5_000) { auth.session.first { it != null } }
+
+        rig.apiError(401, "INVALID_GOOGLE_TOKEN")
+        expectThrows<AuthException.InvalidGoogleToken> { auth.signInWithGoogle("x.y.z") }
+        rig.apiError(503, "GOOGLE_NOT_CONFIGURED")
+        expectThrows<AuthException.GoogleNotConfigured> { auth.signInWithGoogle("x.y.z") }
+        rig.apiError(429, "RATE_LIMITED", "x", "Retry-After" to "60")
+        expectThrows<AuthException.RateLimited> { auth.signInWithGoogle("x.y.z") }
+        rig.apiError(500, "INTERNAL")
+        expectThrows<AuthException.Network> { auth.signInWithGoogle("x.y.z") }
+
+        // A 401 on a login call must never clear the (old) session through the interceptor.
+        Thread.sleep(100)
+        assertNotNull(auth.session.value)
+        assertEquals("bvb_old", store.session.first()?.token)
+    }
+
+    @Test
+    fun `google sign-in with a blank token or no network`() = runBlocking {
+        val auth = repo()
+        expectThrows<AuthException.InvalidGoogleToken> { auth.signInWithGoogle("  ") }
+        assertEquals(0, rig.server.requestCount)
+        rig.server.close()
+        expectThrows<AuthException.Network> { auth.signInWithGoogle("x.y.z") }
+        Unit
+    }
+
+    @Test
+    fun `a failed time zone sync does not fail google sign-in`() = runBlocking {
+        val auth = repo()
+        rig.json("""{"token":"bvb_g","user":${Fixtures.user}}""")
+        rig.apiError(500, "INTERNAL")
+        auth.signInWithGoogle("x.y.z")
+        assertEquals("bvb_g", auth.session.value?.token)
+    }
+    @Test
     fun `network failure while signing in`() = runBlocking {
         val auth = repo()
         rig.server.close()
