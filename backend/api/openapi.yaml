@@ -470,7 +470,8 @@ paths:
 
         Krillion shares (`Krillion #154 🦐`, the score on the next line, then one emoji per prompt)
         are parsed: the puzzle number is validated against the date like Wordle's, and the score is
-        normalised linearly against a maximum of 700. A score above 700 is treated as unparseable.
+        normalised as `min(score / 450, 1) * 100` (450 is the game's top tier, so full marks). A score
+        above 700, the plausibility limit, is treated as unparseable.
         Krillion text that does not parse is unparseable like any other parsed game (stored with
         0 points under the policy above), not given participation credit. Krillion text sent for
         another game is `WRONG_GAME`.

@@ -22,7 +22,7 @@ export function connectionsText(date: string, mistakes = 0): string {
   return `Connections\nPuzzle #${n}\n${wrong ? wrong + '\n' : ''}🟨🟨🟨🟨\n🟩🟩🟩🟩\n🟦🟦🟦🟦\n🟪🟪🟪🟪`;
 }
 
-/** Krillion #1 = 2026-07-16 (one sample: #154 = 2026-12-16). */
+/** Krillion #1 = 2026-07-16 (one puzzle number: #154 = 2026-12-16). */
 export function krillionNo(date: string): number {
   return (Date.parse(date) - Date.parse('2026-07-16')) / DAY + 1;
 }

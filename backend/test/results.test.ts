@@ -205,21 +205,23 @@ describe('Krillion', () => {
     expect(krillionNo(START)).toBe(149);
   });
 
-  it('scores 355/700 linearly, keyed by puzzle number, and is idempotent', async () => {
+  it('scores 355 as 355/450 (about 79), keyed by puzzle number, and is idempotent', async () => {
     const api = t.api((await t.login('kri1@example.com')).token);
     const res = await submit(api, 'krillion', krillionText(START, 355));
     expect(res.body).toMatchObject({ accepted: true, duplicate: false, puzzleId: '149', chatUnlocked: true, reason: null });
-    expect(res.body.score).toMatchObject({ points: 51, summary: '355/700' });
-    expect(res.body.score.detail).toMatchObject({ score: 355, maxScore: 700, tierEmoji: '🦐' });
+    expect(res.body.score).toMatchObject({ points: 79, summary: '355 pts' });
+    expect(res.body.score.detail).toMatchObject({ score: 355, maxScore: 700, missedPrompts: 0 });
     const again = await submit(api, 'krillion', krillionText(START, 700));
     expect(again.body).toMatchObject({ accepted: true, duplicate: true, puzzleId: '149' });
     expect(again.body.score).toEqual(res.body.score);
-    expect((await api.get('/me')).body.totalPoints).toBe(51);
+    expect((await api.get('/me')).body.totalPoints).toBe(79);
   });
 
-  it('gives a perfect 700 the full 100 points', async () => {
+  it('gives the top tier (450 and up) the full 100 points', async () => {
     const api = t.api((await t.login('kri2@example.com')).token);
-    expect((await submit(api, 'krillion', krillionText(START, 700))).body.score.points).toBe(100);
+    expect((await submit(api, 'krillion', krillionText(START, 450))).body.score.points).toBe(100);
+    const api2 = t.api((await t.login('kri2b@example.com')).token);
+    expect((await submit(api2, 'krillion', krillionText(START, 700))).body.score.points).toBe(100);
   });
 
   it('rejects another day\'s puzzle with WRONG_PUZZLE and stores nothing', async () => {

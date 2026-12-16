@@ -171,11 +171,11 @@ describe('krillion', () => {
     expect(p.rawScore).toMatchObject({
       score: 355,
       maxScore: 700,
-      tierEmoji: '🦐',
       prompts: ['🦑', '🦑', '🐟', '🐟', '🏮', '🐟', '🦑'],
+      missedPrompts: 0,
     });
-    expect(p.normalizedScore).toBeCloseTo((355 / 700) * 100, 10);
-    expect(p.summary).toBe('355/700');
+    expect(p.normalizedScore).toBeCloseTo((355 / 450) * 100, 10); // about 79
+    expect(p.summary).toBe('355 pts');
   });
 
   it('maps #154 to 2026-12-16 (and #1 to the July 2026 launch)', () => {
@@ -183,10 +183,27 @@ describe('krillion', () => {
     expect(PUZZLE_EPOCHS.krillion).toEqual({ epoch: '2026-07-16', firstNumber: 1 });
   });
 
-  it('normalises linearly with 700 as the ceiling', () => {
-    expect(parsed('krillion', 'Krillion #1 🦐\n0').normalizedScore).toBe(0);
-    expect(parsed('krillion', 'Krillion #1 🦐\n700').normalizedScore).toBe(100);
-    expect(parsed('krillion', 'Krillion #1 🦐\n350').normalizedScore).toBe(50);
+  it('normalises linearly up to the top tier (450), which is full marks', () => {
+    const score = (n: number) => parsed('krillion', `Krillion #1 🦐\n${n}`).normalizedScore;
+    expect(score(0)).toBe(0);
+    expect(score(225)).toBe(50);
+    expect(score(449)).toBeCloseTo((449 / 450) * 100, 10);
+    expect(score(450)).toBe(100);
+    expect(score(700)).toBe(100); // above the top tier threshold: still 100, never more
+  });
+
+  it('parses the second real sample (100 points, missed prompts)', () => {
+    const p = parsed('krillion', 'Krillion #154 🦐\n100\n\n⬛⬛⬛🐟🫧🐟🐟');
+    expect(p.puzzleNumber).toBe(154);
+    expect(p.rawScore).toMatchObject({ score: 100, prompts: ['⬛', '⬛', '⬛', '🐟', '🫧', '🐟', '🐟'], missedPrompts: 3 });
+    expect(p.normalizedScore).toBeCloseTo((100 / 450) * 100, 10);
+    expect(p.summary).toBe('100 pts');
+  });
+
+  it('ignores the header emoji (it is branding, not a tier)', () => {
+    const a = parsed('krillion', 'Krillion #1 🦐\n355');
+    expect(parsed('krillion', 'Krillion #1 🐋\n355').normalizedScore).toBe(a.normalizedScore);
+    expect(parsed('krillion', 'Krillion #1\n355').normalizedScore).toBe(a.normalizedScore);
   });
 
   it('rejects a score over the maximum as unparseable', () => {
@@ -204,9 +221,9 @@ describe('krillion', () => {
     expect(parsed('krillion', 'Check this out!\nKrillion #154 🦐\n355\n🦑🦑🐟🐟🏮🐟🦑').puzzleNumber).toBe(154);
   });
 
-  it('tolerates a missing emoji row, a missing tier emoji and a thousands separator', () => {
+  it('tolerates a missing emoji row, a missing header emoji and a thousands separator', () => {
     const bare = parsed('krillion', 'Krillion #154\n355');
-    expect(bare.rawScore).toMatchObject({ score: 355, tierEmoji: null, prompts: [] });
+    expect(bare.rawScore).toMatchObject({ score: 355, prompts: [], missedPrompts: 0 });
     expect(parsed('krillion', 'Krillion #1,154 🦐\n355').puzzleNumber).toBe(1154);
     expect(parseShare('krillion', 'Krillion #154 🦐\n1,000').kind).toBe('unparseable');
   });
