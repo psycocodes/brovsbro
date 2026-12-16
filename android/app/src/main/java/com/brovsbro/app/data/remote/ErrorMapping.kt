@@ -40,8 +40,6 @@ fun ApiException.toGroupException(op: GroupOp): GroupException = when (this) {
         status == 404 && op == GroupOp.JOIN -> GroupException.InvalidInviteCode()
         // Leave: 404 = no such group or not a member.
         status == 404 -> GroupException.NotFound()
-        // Leave: the creator cannot leave their own group.
-        (status == 403 || status == 409) && op == GroupOp.LEAVE -> GroupException.CreatorCannotLeave()
         status == 403 -> GroupException.NotCreator()
         status == 400 -> when (op) {
             GroupOp.JOIN -> GroupException.InvalidInviteCode()
