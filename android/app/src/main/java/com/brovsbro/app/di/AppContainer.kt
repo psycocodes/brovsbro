@@ -27,8 +27,11 @@ import com.brovsbro.app.data.repository.LeaderboardRepository
 import com.brovsbro.app.data.repository.ResultRepository
 import com.brovsbro.app.data.session.DataStoreSessionStore
 import com.brovsbro.app.data.session.SessionStore
+import com.brovsbro.app.feature.auth.CredentialManagerGoogleSignInClient
+import com.brovsbro.app.feature.auth.GoogleSignInClient
 import com.brovsbro.app.feature.groups.IncomingInviteInbox
 import com.brovsbro.app.feature.submit.IncomingResultInbox
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,7 +44,11 @@ import kotlinx.coroutines.launch
  * android/README.md) they all talk to the real API. The choice is all-or-nothing: the fakes share
  * state with each other (groups, chat locks), so mixing them with real data would not make sense.
  */
-class AppContainer(context: Context, apiBaseUrl: String = BuildConfig.API_BASE_URL) {
+class AppContainer(
+    private val context: Context,
+    apiBaseUrl: String = BuildConfig.API_BASE_URL,
+    private val googleWebClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID,
+) {
     /** Lives as long as the process; for repositories that need to outlive a screen. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -105,6 +112,30 @@ class AppContainer(context: Context, apiBaseUrl: String = BuildConfig.API_BASE_U
             appScope.launch {
                 auth.sessionRestored.first { it }
                 if (auth.session.value != null) auth.syncTimezone()
+            }
+        }
+    }
+
+    /** `brovsbro.googleWebClientId` is set: the sign-in screen offers Google. Works with fakes and the real API. */
+    val googleSignInEnabled: Boolean get() = googleWebClientId.isNotBlank()
+
+    /** A Google sign-in client bound to [activity] (the account sheet needs one); keep it out of ViewModels. */
+    fun googleSignInClient(activity: Context): GoogleSignInClient =
+        CredentialManagerGoogleSignInClient(activity, googleWebClientId)
+
+    /**
+     * Sign-out half of Google sign-in: forget the chosen account so the next sign-in can pick another.
+     * Best effort and fire-and-forget on [appScope] (the screen that asked is gone by the time it
+     * finishes); a failure is ignored and never blocks the sign-out itself.
+     */
+    fun clearGoogleCredentialState() {
+        if (!googleSignInEnabled) return
+        appScope.launch {
+            try {
+                googleSignInClient(context.applicationContext).clearState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
             }
         }
     }
