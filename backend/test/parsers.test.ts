@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseShare, type ParsedShare } from '../src/modules/results/parsers/index.js';
 import { scoreForSeconds, parseClock, formatClock } from '../src/modules/results/parsers/types.js';
-import { SCORING } from '../src/config/scoring.js';
+import { PUZZLE_EPOCHS, SCORING } from '../src/config/scoring.js';
+import { puzzleDateFor } from '../src/modules/results/puzzle.js';
 
 function parsed(gameId: string, text: string): ParsedShare {
   const out = parseShare(gameId, text);
@@ -158,10 +159,72 @@ describe('nyt crossword', () => {
   });
 });
 
+describe('krillion', () => {
+  // Real share captured 2026-12-16 (Asia/Kolkata).
+  const REAL = 'Krillion #154 🦐\n355\n\n🦑🦑🐟🐟🏮🐟🦑';
+
+  it('parses the real sample', () => {
+    const p = parsed('krillion', REAL);
+    expect(p.puzzleNumber).toBe(154);
+    expect(p.puzzleKey).toBe('154');
+    expect(p.puzzleDate).toBeNull();
+    expect(p.rawScore).toMatchObject({
+      score: 355,
+      maxScore: 700,
+      tierEmoji: '🦐',
+      prompts: ['🦑', '🦑', '🐟', '🐟', '🏮', '🐟', '🦑'],
+    });
+    expect(p.normalizedScore).toBeCloseTo((355 / 700) * 100, 10);
+    expect(p.summary).toBe('355/700');
+  });
+
+  it('maps #154 to 2026-12-16 (and #1 to the July 2026 launch)', () => {
+    expect(puzzleDateFor('krillion', 154)).toBe('2026-12-16');
+    expect(PUZZLE_EPOCHS.krillion).toEqual({ epoch: '2026-07-16', firstNumber: 1 });
+  });
+
+  it('normalises linearly with 700 as the ceiling', () => {
+    expect(parsed('krillion', 'Krillion #1 🦐\n0').normalizedScore).toBe(0);
+    expect(parsed('krillion', 'Krillion #1 🦐\n700').normalizedScore).toBe(100);
+    expect(parsed('krillion', 'Krillion #1 🦐\n350').normalizedScore).toBe(50);
+  });
+
+  it('rejects a score over the maximum as unparseable', () => {
+    expect(parseShare('krillion', 'Krillion #154 🦐\n701\n\n🦑🦑🐟🐟🏮🐟🦑').kind).toBe('unparseable');
+    expect(parseShare('krillion', 'Krillion #154 🦐\n99999').kind).toBe('unparseable');
+  });
+
+  it('tolerates CRLF, a missing blank line, a trailing URL and surrounding whitespace', () => {
+    const crlf = parsed('krillion', 'Krillion #154 🦐\r\n355\r\n\r\n🦑🦑🐟🐟🏮🐟🦑\r\nhttps://krillion.io\r\n');
+    expect(crlf.rawScore).toMatchObject({ score: 355, prompts: expect.arrayContaining(['🏮']) });
+    expect((crlf.rawScore as { prompts: string[] }).prompts).toHaveLength(7);
+    const tight = parsed('krillion', '  Krillion #154 🦐 \n 355 \n🦑🦑🐟🐟🏮🐟🦑\nhttps://krillion.io/play');
+    expect(tight.rawScore).toMatchObject({ score: 355 });
+    expect((tight.rawScore as { prompts: string[] }).prompts).toHaveLength(7);
+    expect(parsed('krillion', 'Check this out!\nKrillion #154 🦐\n355\n🦑🦑🐟🐟🏮🐟🦑').puzzleNumber).toBe(154);
+  });
+
+  it('tolerates a missing emoji row, a missing tier emoji and a thousands separator', () => {
+    const bare = parsed('krillion', 'Krillion #154\n355');
+    expect(bare.rawScore).toMatchObject({ score: 355, tierEmoji: null, prompts: [] });
+    expect(parsed('krillion', 'Krillion #1,154 🦐\n355').puzzleNumber).toBe(1154);
+    expect(parseShare('krillion', 'Krillion #154 🦐\n1,000').kind).toBe('unparseable');
+  });
+
+  it('does not parse a header without a score line', () => {
+    expect(parseShare('krillion', 'Krillion #154 🦐').kind).toBe('unparseable');
+    expect(parseShare('krillion', 'Krillion #154 🦐\nso good today\n355').kind).toBe('unparseable');
+    expect(parseShare('krillion', 'Krillion today: 5/7, top 10%!').kind).toBe('unparseable');
+  });
+});
+
 describe('cross-game detection', () => {
   it('flags another game\'s text as wrong_game', () => {
     expect(parseShare('connections', 'Wordle 1,234 3/6\n🟩🟩🟩🟩🟩').kind).toBe('wrong_game');
     expect(parseShare('krillion', 'Wordle 1,234 3/6').kind).toBe('wrong_game');
+    expect(parseShare('wordle', 'Krillion #154 🦐\n355\n\n🦑🦑🐟🐟🏮🐟🦑')).toEqual({ kind: 'wrong_game', detectedGameId: 'krillion' });
+    // Sister games stay generic, so a Krillion share sent for one of them is flagged too.
+    expect(parseShare('minellion', 'Krillion #154 🦐\n355\n\n🦑🦑🐟🐟🏮🐟🦑').kind).toBe('wrong_game');
     expect(parseShare('nyt-mini', 'I solved the Friday NYT Crossword in 12:34!').kind).toBe('wrong_game');
     expect(parseShare('nyt-crossword', 'I solved the Mini Crossword in 0:30!').kind).toBe('wrong_game');
   });
@@ -172,13 +235,13 @@ describe('cross-game detection', () => {
   });
 
   it('does not call a bare time another game', () => {
-    expect(parseShare('krillion', 'Krillion 7/7 in 1:23').kind).toBe('parsed');
+    expect(parseShare('minellion', 'Minellion 7/7 in 1:23').kind).toBe('parsed');
   });
 });
 
 describe('generic fallback', () => {
   it('accepts any non-blank text with participation credit', () => {
-    const p = parsed('krillion', 'Krillion #12\nI scored 5/7 in 1:23\n🟩🟩🟨⬛🟩');
+    const p = parsed('minellion', 'Minellion #12\nI scored 5/7 in 1:23\n🟩🟩🟨⬛🟩');
     expect(p.normalizedScore).toBe(SCORING.genericParticipation);
     expect(p.puzzleKey).toBeNull();
     expect(p.rawScore).toMatchObject({ generic: true, seconds: 83, ratio: [5, 7] });

@@ -1,6 +1,7 @@
 import { connectionsParser } from './connections.js';
 import { globleParser } from './globle.js';
 import { parseGeneric } from './generic.js';
+import { krillionParser } from './krillion.js';
 import { nytCrosswordParser } from './nytCrossword.js';
 import { nytMiniParser } from './nytMini.js';
 import type { GameParser, ParsedShare } from './types.js';
@@ -15,6 +16,7 @@ export const PARSERS: readonly GameParser[] = [
   connectionsParser,
   globleParser,
   worldleParser,
+  krillionParser,
   nytMiniParser,
   nytCrosswordParser,
 ];

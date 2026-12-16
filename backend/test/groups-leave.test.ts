@@ -19,7 +19,7 @@ beforeAll(async () => {
 afterAll(() => t.close());
 
 /** alice creates, then the others join one minute apart in the order given. */
-async function makeGroup(name: string, joiners: string[] = [], gameIds = ['wordle', 'krillion']) {
+async function makeGroup(name: string, joiners: string[] = [], gameIds = ['wordle', 'noillirk']) {
   const g = (await t.api(tok.alice!).post('/groups', { name, gameIds })).body;
   for (const j of joiners) {
     t.advance(60_000);
@@ -135,9 +135,9 @@ describe('GroupMember.doneToday', () => {
   });
 
   it('counts the group games each member finished, ignoring games outside the group', async () => {
-    const g = await makeGroup('Counting', ['bob'], ['wordle', 'krillion', 'globle']);
+    const g = await makeGroup('Counting', ['bob'], ['wordle', 'noillirk', 'globle']);
     await submit(t.api(tok.alice!), 'wordle', wordleText(START));
-    await submit(t.api(tok.alice!), 'krillion', 'solved it', { source: 'PASTE' });
+    await submit(t.api(tok.alice!), 'noillirk', 'solved it', { source: 'PASTE' });
     await submit(t.api(tok.bob!), 'wordle', wordleText(START));
     await submit(t.api(tok.bob!), 'connections', 'whatever', { source: 'MANUAL' }); // not a group game
     expect(await doneOf(tok.alice!, g.id)).toEqual({ [id.alice!]: 2, [id.bob!]: 1 });

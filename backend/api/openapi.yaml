@@ -468,8 +468,16 @@ paths:
         later replaces that placeholder with the real score. If the flag is turned off they are rejected
         (`accepted: false`, `reason: UNPARSEABLE`, nothing stored).
 
-        Games with no known share format (Krillion, Noillirk, Minellion, Cut the Shape, Poople,
-        Minute Cryptic) accept any non-blank text for a flat participation score.
+        Krillion shares (`Krillion #154 🦐`, the score on the next line, then one emoji per prompt)
+        are parsed: the puzzle number is validated against the date like Wordle's, and the score is
+        normalised linearly against a maximum of 700. A score above 700 is treated as unparseable.
+        Krillion text that does not parse is unparseable like any other parsed game (stored with
+        0 points under the policy above), not given participation credit. Krillion text sent for
+        another game is `WRONG_GAME`.
+
+        Games with no known share format (Noillirk, Minellion, Cut the Shape, Poople, Minute
+        Cryptic) accept any non-blank text for a flat participation score, except that a
+        recognisable share of a parsed game is `WRONG_GAME`.
 
         Timezone: a valid IANA `timezone` in the body decides the player's game-day for this
         submission and, when it differs from the stored profile timezone, is saved to the profile

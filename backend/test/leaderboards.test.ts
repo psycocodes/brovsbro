@@ -90,7 +90,7 @@ describe('group today, group bonus and the group board (day 1)', () => {
   });
 
   it('only the group\'s chosen games count in group scope', async () => {
-    await play('d', 'krillion', 'done'); // not a Gamma game: 50 points globally, nothing in Gamma
+    await play('d', 'noillirk', 'done'); // not a Gamma game: 50 points globally, nothing in Gamma
     const board = (await api('a').get(`/groups/${G}/leaderboard`)).body;
     expect(board.entries.find((e: { userId: string }) => e.userId === id.d).points).toBe(0);
   });

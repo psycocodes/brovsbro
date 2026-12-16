@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers.js';
-import { DAY, HOUR, START, connectionsText, submit, wordleNo, wordleText } from './results-helpers.js';
+import { DAY, HOUR, START, connectionsText, krillionNo, krillionText, submit, wordleNo, wordleText } from './results-helpers.js';
 
 let t: TestApp;
 const tok: Record<string, string> = {};
@@ -190,12 +190,62 @@ describe('unparseable text and MANUAL (friend-trust default)', () => {
 describe('games with no known format use the generic fallback', () => {
   it('gives participation points and one result per game-day', async () => {
     const api = t.api(tok.eve!);
-    const res = await submit(api, 'krillion', 'Krillion today: 5/7, top 10%!');
+    const res = await submit(api, 'noillirk', 'Noillirk today: 5/7, top 10%!');
     expect(res.body).toMatchObject({ accepted: true, duplicate: false, puzzleId: START });
     expect(res.body.score).toMatchObject({ points: 50, summary: 'Completed' });
-    expect((await submit(api, 'krillion', 'second try')).body).toMatchObject({ accepted: true, duplicate: true });
-    expect((await submit(api, 'krillion', '   ')).body).toMatchObject({ accepted: true, duplicate: true });
+    expect((await submit(api, 'noillirk', 'second try')).body).toMatchObject({ accepted: true, duplicate: true });
+    expect((await submit(api, 'noillirk', '   ')).body).toMatchObject({ accepted: true, duplicate: true });
     expect((await submit(t.api(tok.fay!), 'minute-cryptic', '   ')).body.reason).toBe('UNPARSEABLE');
+  });
+});
+
+describe('Krillion', () => {
+  it('is anchored: #154 is 2026-12-16 and today in the tests is #149', () => {
+    expect(krillionNo('2026-12-16')).toBe(154);
+    expect(krillionNo(START)).toBe(149);
+  });
+
+  it('scores 355/700 linearly, keyed by puzzle number, and is idempotent', async () => {
+    const api = t.api((await t.login('kri1@example.com')).token);
+    const res = await submit(api, 'krillion', krillionText(START, 355));
+    expect(res.body).toMatchObject({ accepted: true, duplicate: false, puzzleId: '149', chatUnlocked: true, reason: null });
+    expect(res.body.score).toMatchObject({ points: 51, summary: '355/700' });
+    expect(res.body.score.detail).toMatchObject({ score: 355, maxScore: 700, tierEmoji: '🦐' });
+    const again = await submit(api, 'krillion', krillionText(START, 700));
+    expect(again.body).toMatchObject({ accepted: true, duplicate: true, puzzleId: '149' });
+    expect(again.body.score).toEqual(res.body.score);
+    expect((await api.get('/me')).body.totalPoints).toBe(51);
+  });
+
+  it('gives a perfect 700 the full 100 points', async () => {
+    const api = t.api((await t.login('kri2@example.com')).token);
+    expect((await submit(api, 'krillion', krillionText(START, 700))).body.score.points).toBe(100);
+  });
+
+  it('rejects another day\'s puzzle with WRONG_PUZZLE and stores nothing', async () => {
+    const api = t.api((await t.login('kri3@example.com')).token);
+    const res = await submit(api, 'krillion', krillionText('2026-12-01'));
+    expect(res.body).toMatchObject({ accepted: false, score: null, reason: 'WRONG_PUZZLE', puzzleId: String(krillionNo('2026-12-01')) });
+    expect((await api.get('/results/today')).body).toEqual([]);
+  });
+
+  it('follows the UNPARSEABLE policy for text that is not a Krillion share (no generic credit)', async () => {
+    const api = t.api((await t.login('kri4@example.com')).token);
+    const res = await submit(api, 'krillion', 'Krillion today: 5/7, top 10%!');
+    expect(res.body).toMatchObject({ accepted: true, duplicate: false, score: { points: 0 }, chatUnlocked: true, reason: 'UNPARSEABLE' });
+    // An impossible score is treated the same way.
+    const over = await submit(t.api((await t.login('kri5@example.com')).token), 'krillion', krillionText(START, 701));
+    expect(over.body).toMatchObject({ accepted: true, score: { points: 0 }, reason: 'UNPARSEABLE' });
+  });
+
+  it('flags Krillion text sent for another game as WRONG_GAME, in both directions', async () => {
+    const api = t.api((await t.login('kri6@example.com')).token);
+    expect((await submit(api, 'wordle', krillionText(START))).body).toMatchObject({ accepted: false, reason: 'WRONG_GAME' });
+    // Noillirk and Minellion stay generic, but a recognisable Krillion share is still flagged.
+    expect((await submit(api, 'noillirk', krillionText(START))).body).toMatchObject({ accepted: false, reason: 'WRONG_GAME' });
+    expect((await submit(api, 'minellion', krillionText(START))).body).toMatchObject({ accepted: false, reason: 'WRONG_GAME' });
+    expect((await submit(api, 'krillion', wordleText(START))).body).toMatchObject({ accepted: false, reason: 'WRONG_GAME' });
+    expect((await api.get('/results/today')).body).toEqual([]);
   });
 });
 
