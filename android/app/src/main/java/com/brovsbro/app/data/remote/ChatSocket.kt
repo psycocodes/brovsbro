@@ -115,8 +115,9 @@ class ChatSocket(
                 val token = tokenProvider() ?: break
                 val outcome = connectOnce(token)
                 if (outcome.unauthorized) {
-                    dispatchAll(RoomEvent.Failed(ErrorCodes.UNAUTHORIZED))
+                    // Report first, so whoever reacts to the event already sees the session as rejected.
                     onUnauthorized(token)
+                    dispatchAll(RoomEvent.Failed(ErrorCodes.UNAUTHORIZED))
                     break
                 }
                 attempt = if (outcome.reachedReady) 0 else attempt + 1
