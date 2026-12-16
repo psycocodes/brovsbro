@@ -10,6 +10,16 @@ const schema = z.object({
   DATA_DIR: z.string().default('./.data'),
   AUTH_SECRET: z.string().min(8).default('dev-only-change-me'),
   EMAIL_PROVIDER: z.enum(['console']).default('console'),
+  /** Comma-separated OAuth client ids accepted as the audience of Google ID tokens. Empty: Google sign-in is off. */
+  GOOGLE_CLIENT_IDS: z
+    .string()
+    .default('')
+    .transform((s) =>
+      s
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    ),
   CORS_ORIGINS: z.string().default('*'),
   /** Web app base URL; target of the browser fallback link on /join/{code}. http(s) only. */
   WEB_APP_URL: z

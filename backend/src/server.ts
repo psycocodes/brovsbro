@@ -2,6 +2,7 @@ import { buildApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { createDb } from './db/client.js';
 import { ConsoleEmailSender } from './email/sender.js';
+import { JoseGoogleVerifier } from './modules/auth/google.js';
 
 const env = loadEnv();
 const handle = await createDb(env);
@@ -16,6 +17,9 @@ const app = await buildApp({
     emailSender: {
       sendLoginCode: (to, code) => new ConsoleEmailSender(app.log).sendLoginCode(to, code),
     },
+    googleVerifier: env.GOOGLE_CLIENT_IDS.length
+      ? new JoseGoogleVerifier({ clientIds: env.GOOGLE_CLIENT_IDS })
+      : undefined,
     now: () => new Date(),
   },
   logger: { level: env.LOG_LEVEL },
@@ -23,6 +27,7 @@ const app = await buildApp({
   webAppUrl: env.WEB_APP_URL,
 });
 
+if (env.GOOGLE_CLIENT_IDS.length === 0) app.log.info('GOOGLE_CLIENT_IDS not set: POST /auth/google answers 503');
 if (!env.DATABASE_URL) app.log.warn('DATABASE_URL not set: using embedded PGlite in %s', env.DATA_DIR);
 
 const shutdown = async (signal: string) => {

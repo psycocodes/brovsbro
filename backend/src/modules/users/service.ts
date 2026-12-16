@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import type { AppContext } from '../../context.js';
 import { results, users } from '../../db/schema.js';
 import { notFound } from '../../lib/errors.js';
@@ -46,6 +47,15 @@ export async function updateProfile(
     .returning();
   if (!row) throw notFound('User not found');
   return row;
+}
+
+/** The display-name rules shared by PATCH /me and sign-in: trimmed, 1 to 40 characters. */
+export const displayNameSchema = z.string().trim().min(1).max(40);
+
+/** A trimmed name if it passes the display-name rules, else null (e.g. a provider's 80-char name). */
+export function validDisplayName(candidate: string | null | undefined): string | null {
+  const r = displayNameSchema.safeParse(candidate);
+  return r.success ? r.data : null;
 }
 
 /** Default display name: the local part of the email, capped. */

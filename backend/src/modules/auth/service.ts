@@ -9,7 +9,8 @@ import {
   safeEqualHex,
 } from '../../lib/crypto.js';
 import { AppError, unauthorized } from '../../lib/errors.js';
-import { defaultDisplayName } from '../users/service.js';
+import { defaultDisplayName, validDisplayName } from '../users/service.js';
+import { InvalidGoogleTokenError } from './google.js';
 
 export const OTP_TTL_MS = 10 * 60_000;
 /** Max codes per email per window; protects inboxes and our email bill. */
@@ -79,24 +80,57 @@ export async function verifyLogin(ctx: AppContext, email: string, code: string) 
     .returning({ id: otpCodes.id });
   if (burned.length === 0) throw INVALID_CODE();
 
-  const user = await ctx.db.transaction(async (tx) => {
+  const user = await findOrCreateUser(ctx, email, null);
+  return { token: await openSession(ctx, user.id), user };
+}
+
+/**
+ * Signs in with a Google ID token. The verified, lowercased email is the identity, so the same
+ * address via code and via Google is the same user. Throws INVALID_GOOGLE_TOKEN for any bad token.
+ */
+export async function loginWithGoogle(ctx: AppContext, idToken: string) {
+  const verifier = ctx.googleVerifier;
+  if (!verifier) throw new AppError(503, 'GOOGLE_NOT_CONFIGURED', 'Google sign-in is not configured');
+  let identity;
+  try {
+    identity = await verifier.verifyIdToken(idToken);
+  } catch (err) {
+    if (err instanceof InvalidGoogleTokenError) {
+      throw new AppError(401, 'INVALID_GOOGLE_TOKEN', 'Invalid Google ID token');
+    }
+    throw err;
+  }
+  const user = await findOrCreateUser(ctx, identity.email, identity.displayName);
+  return { token: await openSession(ctx, user.id), user };
+}
+
+/**
+ * The user for this email, created on first login. `preferredName` (from an identity provider) is
+ * used for a new user only if it passes the display-name rules; an existing user is never renamed.
+ */
+async function findOrCreateUser(ctx: AppContext, email: string, preferredName: string | null) {
+  return ctx.db.transaction(async (tx) => {
     await tx
       .insert(users)
-      .values({ email, displayName: defaultDisplayName(email) })
+      .values({ email, displayName: validDisplayName(preferredName) ?? defaultDisplayName(email) })
       .onConflictDoNothing({ target: users.email });
     const [row] = await tx.select().from(users).where(eq(users.email, email));
     return row!;
   });
+}
 
+/** Opens a session for the user and returns its bearer token. Shared by every login method. */
+async function openSession(ctx: AppContext, userId: string): Promise<string> {
+  const now = ctx.now();
   const token = generateSessionToken();
   await ctx.db.insert(sessions).values({
-    userId: user.id,
+    userId,
     tokenHash: hashToken(token),
     expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
     lastUsedAt: now,
     createdAt: now,
   });
-  return { token, user };
+  return token;
 }
 
 /** Resolves a bearer token to its user, or throws 401. */

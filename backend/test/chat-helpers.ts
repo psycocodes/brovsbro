@@ -66,6 +66,7 @@ export async function createChatTestApp(
 
   return {
     app,
+    google: null,
     db: handle.db,
     emails,
     advance: (ms) => {
