@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.brovsbro.app.data.model.CaptureSource
+import com.brovsbro.app.feature.groups.inviteCodeFromLink
 import com.brovsbro.app.feature.submit.IncomingResult
 import com.brovsbro.app.game.ResultText
 import com.brovsbro.app.ui.navigation.BroVsBroNavHost
@@ -16,7 +17,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // On recreation (rotation, process restore) the launch intent is replayed; the share was already handled.
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             BroVsBroTheme {
                 BroVsBroNavHost()
@@ -28,7 +29,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** A share (`ACTION_SEND`) or an invite link (`brovsbro://join/CODE`); anything else is the plain launcher. */
+    private fun handleIntent(intent: Intent?) {
+        handleInviteLink(intent)
         handleShare(intent)
+    }
+
+    private fun handleInviteLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        val code = inviteCodeFromLink(uri.scheme, uri.host, uri.pathSegments) ?: return
+        (application as BroVsBroApp).container.incomingInvites.post(code)
     }
 
     private fun handleShare(intent: Intent?) {

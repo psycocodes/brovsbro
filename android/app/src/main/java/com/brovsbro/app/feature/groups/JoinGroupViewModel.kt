@@ -20,8 +20,9 @@ data class JoinGroupUiState(
     val canSubmit: Boolean get() = !isLoading && code.isNotEmpty() && joinedGroupId == null
 }
 
-class JoinGroupViewModel(private val groups: GroupRepository) : ViewModel() {
-    private val _state = MutableStateFlow(JoinGroupUiState())
+/** [initialCode] prefills the field (invite links); it is not submitted until the player taps Join. */
+class JoinGroupViewModel(private val groups: GroupRepository, initialCode: String = "") : ViewModel() {
+    private val _state = MutableStateFlow(JoinGroupUiState(code = normalizeInviteCode(initialCode)))
     val state: StateFlow<JoinGroupUiState> = _state.asStateFlow()
 
     fun onCodeChange(value: String) {

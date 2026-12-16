@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.brovsbro.app.BuildConfig
 import com.brovsbro.app.data.model.Game
 import com.brovsbro.app.data.model.GroupDetail
 import com.brovsbro.app.data.model.inviteShareText
@@ -232,7 +233,7 @@ private fun EditGamesDialog(
 private fun shareInvite(context: Context, code: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, inviteShareText(code))
+        putExtra(Intent.EXTRA_TEXT, inviteShareText(code, BuildConfig.API_BASE_URL))
     }
     context.startActivity(Intent.createChooser(send, "Share invite"))
 }

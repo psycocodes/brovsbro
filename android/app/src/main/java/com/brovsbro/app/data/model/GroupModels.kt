@@ -61,5 +61,12 @@ const val MAX_INVITE_CODE_LENGTH = 12
 fun normalizeInviteCode(raw: String): String =
     raw.filter { it.isLetterOrDigit() }.uppercase().take(MAX_INVITE_CODE_LENGTH)
 
-/** The text we put in the share sheet; the link form comes with the backend's `/join/:code` page. */
-fun inviteShareText(inviteCode: String) = "Join my Bro vs Bro group: $inviteCode"
+/**
+ * The text we put in the share sheet. With a [backendUrl] it adds the backend's `/join/:code`
+ * page, which links into the app (`brovsbro://join/CODE`); without one (fake build) it is just the code.
+ */
+fun inviteShareText(inviteCode: String, backendUrl: String = ""): String {
+    val text = "Join my Bro vs Bro group: $inviteCode"
+    val base = backendUrl.trim().trimEnd('/')
+    return if (base.isEmpty()) text else "$text\n$base/join/$inviteCode"
+}

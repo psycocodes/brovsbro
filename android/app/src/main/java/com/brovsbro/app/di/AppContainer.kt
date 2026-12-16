@@ -27,6 +27,7 @@ import com.brovsbro.app.data.repository.LeaderboardRepository
 import com.brovsbro.app.data.repository.ResultRepository
 import com.brovsbro.app.data.session.DataStoreSessionStore
 import com.brovsbro.app.data.session.SessionStore
+import com.brovsbro.app.feature.groups.IncomingInviteInbox
 import com.brovsbro.app.feature.submit.IncomingResultInbox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,4 +111,7 @@ class AppContainer(context: Context, apiBaseUrl: String = BuildConfig.API_BASE_U
 
     /** Share-target text from MainActivity waiting for the nav host to open the submit screen. */
     val incomingResults = IncomingResultInbox()
+
+    /** Invite codes from `brovsbro://join/CODE` links waiting for the nav host to open the join screen. */
+    val incomingInvites = IncomingInviteInbox()
 }

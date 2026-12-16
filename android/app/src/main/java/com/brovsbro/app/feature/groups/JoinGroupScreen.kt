@@ -27,9 +27,9 @@ import com.brovsbro.app.ui.components.PlaceholderNote
 import com.brovsbro.app.ui.components.ScreenScaffold
 
 @Composable
-fun JoinGroupScreen(onBack: () -> Unit, onJoined: (groupId: String) -> Unit) {
+fun JoinGroupScreen(initialCode: String = "", onBack: () -> Unit, onJoined: (groupId: String) -> Unit) {
     val container = appContainer()
-    val vm = viewModel { JoinGroupViewModel(container.groupRepository) }
+    val vm = viewModel(key = "group-join-$initialCode") { JoinGroupViewModel(container.groupRepository, initialCode) }
     val state by vm.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.joinedGroupId) {

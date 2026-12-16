@@ -100,6 +100,15 @@ class CreateAndJoinGroupViewModelTest {
     }
 
     @Test
+    fun `an invite link prefills the code without joining`() = runTest {
+        val vm = JoinGroupViewModel(groups, initialCode = "owl-9pn")
+        assertEquals("OWL9PN", vm.state.value.code)
+        assertTrue(vm.state.value.canSubmit)
+        assertNull(vm.state.value.joinedGroupId)
+        assertEquals(2, groups.myGroups().size)
+    }
+
+    @Test
     fun `join rejects an unknown code with an error that clears on edit`() = runTest {
         val vm = JoinGroupViewModel(groups)
         vm.onCodeChange("NOPE00")

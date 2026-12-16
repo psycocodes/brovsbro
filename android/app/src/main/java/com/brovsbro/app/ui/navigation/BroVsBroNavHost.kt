@@ -39,6 +39,7 @@ import com.brovsbro.app.feature.game.GameScreen
 import com.brovsbro.app.feature.groups.CreateGroupScreen
 import com.brovsbro.app.feature.groups.GroupDetailScreen
 import com.brovsbro.app.feature.groups.GroupsScreen
+import com.brovsbro.app.feature.groups.HandleIncomingInvites
 import com.brovsbro.app.feature.groups.JoinGroupScreen
 import com.brovsbro.app.feature.leaderboard.LeaderboardScreen
 import com.brovsbro.app.feature.profile.ProfileScreen
@@ -82,7 +83,11 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
         }
     }
     // Shared results wait in the inbox until there is a signed-in user to submit them.
-    if (signedIn) HandleIncomingResults(navController)
+    if (signedIn) {
+        HandleIncomingResults(navController)
+        // Same for invite links (brovsbro://join/CODE): open Join with the code prefilled.
+        HandleIncomingInvites(navController)
+    }
 
     Scaffold(
         // Screens draw their own top bar (ScreenScaffold), which handles the status bar inset.
@@ -122,7 +127,7 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
                 GroupsScreen(
                     onOpenGroup = { navController.navigate(Routes.groupDetail(it)) },
                     onCreateGroup = { navController.navigate(Routes.GROUP_CREATE) },
-                    onJoinGroup = { navController.navigate(Routes.GROUP_JOIN) },
+                    onJoinGroup = { navController.navigate(Routes.groupJoin()) },
                 )
             }
             composable(Routes.GROUP_CREATE) {
@@ -135,8 +140,12 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
                     },
                 )
             }
-            composable(Routes.GROUP_JOIN) {
+            composable(
+                Routes.GROUP_JOIN,
+                arguments = listOf(navArgument(Routes.ARG_INVITE_CODE) { type = NavType.StringType; defaultValue = "" }),
+            ) { entry ->
                 JoinGroupScreen(
+                    initialCode = entry.arguments?.getString(Routes.ARG_INVITE_CODE).orEmpty(),
                     onBack = { navController.popBackStack() },
                     onJoined = { id ->
                         navController.navigate(Routes.groupDetail(id)) {
