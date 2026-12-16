@@ -12,7 +12,7 @@ cd android
 ./gradlew testDebugUnitTest      # JVM unit tests
 ```
 
-Needs JDK 17+ and Android SDK 37.2. CI (`.github/workflows/android.yml`) builds every push that touches `android/` and uploads the debug APK as an artifact.
+Needs JDK 17+ and Android SDK 37.2. CI (`.github/workflows/android.yml`) builds every push that touches `android/`, runs the unit tests and `lintDebug` (must have no errors; warnings are tolerated), and uploads the debug APK as an artifact.
 
 ## Toolchain
 
@@ -57,6 +57,8 @@ ui/                    theme (PLACEHOLDER until design tokens), navigation, shar
 
 - `data/model/GroupModels.kt`: `GroupDetail`, `GroupMember`, `GroupTodayProgress`, `GroupException`, invite-code helpers. `GroupSummary` stays in `Models.kt`.
 - `data/fake/FakeGroupRepository.kt`: mutable in-memory groups. Seed invite codes: `H4B7KQ` (Hostel 4B, joined, clan), `LAB2XZ` (Lab partners, I created it), `OWL9PN` (Night Owls, not joined: try "Join with code"). Today progress for me follows `ResultRepository.completedToday`.
+- **Invite links.** The invite share text is `Join my Bro vs Bro group: CODE`, plus a `<API_BASE_URL>/join/CODE` line when the app is built against a backend. That page links to `brovsbro://join/CODE`: `MainActivity` has a `VIEW` intent filter for it (scheme `brovsbro`, host `join`), handled in `onCreate` and `onNewIntent`. The code goes through `IncomingInviteInbox` (buffered, like the share target) and `BroVsBroNavHost` opens `group-join?code=CODE` once signed in, with the code prefilled (the player still taps Join). Test it: `adb shell am start -a android.intent.action.VIEW -d brovsbro://join/OWL9PN`.
+- **Group detail** (creator): rename, clan toggle, edit games. Anyone can leave; on the real API `POST /groups/{id}/leave` (204; 404 = not found / not a member) passes the creator role on if the creator leaves, so the contract no longer forbids it (the UI and the fake still only offer Leave to non-creators). Members show `doneToday` ("N/M games today") from the API.
 - `feature/groups/`: list, create, join, detail (one ViewModel each; `GroupError` maps `GroupException`). Routes: `group-create`, `group-join`, `group/{groupId}`.
 - `feature/today/TodayViewModel.kt`: union of my groups' games (full catalog if none) + best group progress per game + streak. The client only displays counts ("4/6 done"); the group bonus rule lives on the backend.
 - Screens refresh on resume (`LifecycleResumeEffect`), so changes made on other screens show up.
@@ -73,7 +75,11 @@ Models follow `backend/api/openapi.yaml` (`git show backend/v1-proposal:backend/
 
 ## Auth and session
 
-`AuthRepository.session` drives navigation: `BroVsBroNavHost` shows a blank frame until `sessionRestored` (the DataStore read finished), starts on Today if signed in and Sign-in otherwise, and reacts to later changes (sign-in lands on Today; sign-out clears the whole back stack to Sign-in). Screens never navigate on auth success/failure themselves.
+`AuthRepository.session` drives navigation: the platform splash screen (`core-splashscreen`, theme `Theme.BroVsBro.Starting`; `MainActivity` calls `installSplashScreen().setKeepOnScreenCondition { !sessionRestored }`) stays up until `sessionRestored` (the DataStore read finished), so a signed-in user never sees an empty frame or Sign-in flash. `BroVsBroNavHost` keeps a blank-frame guard as a safety net (the first composition can run before the restore, and the start destination is picked once), starts on Today if signed in and Sign-in otherwise, and reacts to later changes (sign-in lands on Today; sign-out clears the whole back stack to Sign-in). Screens never navigate on auth success/failure themselves. The splash icon and colour are the placeholder launcher mark until design hands over the real asset.
+
+**Backup.** `allowBackup` stays on, but the session token (DataStore `session`) and the offline results queue (`pending_results`) are excluded from cloud backup and device transfer: `res/xml/data_extraction_rules.xml` (API 31+) and `res/xml/backup_rules.xml` (older). If you add another DataStore with credentials, add it to both files.
+
+**Sign-in errors.** `AuthException.RateLimited` shows "Too many codes requested. Try again in N min" (from `Retry-After`; "in a few minutes" when the server did not say).
 
 ## Talking to the backend
 
@@ -109,7 +115,7 @@ PendingResults.kt         offline queue (DataStore) + WorkManager retry (network
 
 - **Auth.** The interceptor reads the token from `RemoteAuthRepository.session`. A 401 on a call that carried a token (not login calls) clears the session, which sends the nav host to Sign-in; a late 401 for an old token is ignored. After sign-in, and on app start with a stored session, the device's IANA time zone goes out with `PATCH /me`; `POST /results` and `GET /results/today` send it too.
 - **Errors.** Every non-2xx body is `{error:{code,message}}`; repositories turn it into the typed exceptions the screens already handle (`CHAT_LOCKED` -> `ChatException.Locked`, `RATE_LIMITED` -> `RateLimited(retryAfter)`, ...). IO failures and unreadable bodies become the `Network` variants; unexpected statuses (5xx) too.
-- **Results.** `submit` posts `{gameId, text, source, capturedAt, timezone}`, then refreshes `completedToday` from `GET /results/today` (also on sign-in and on a `chat_unlocked` frame). `accepted: false` throws `ResultException.Rejected(reason)`. If the POST fails with an IO error the result goes into the pending queue (tied to the user) and `ResultSyncWorker` retries it once the network is back; `submit` then returns normally. The server is idempotent, so a retry after an unseen success is harmless.
+- **Results.** `submit` returns a `SubmitOutcome` (`Accepted(score, duplicate, chatUnlocked)` or `QueuedOffline`; the submit screen shows "Submitted · 85 pts", "Already submitted" or "Saved — will send when you're back online", the game screen's done banner shows the points) and posts `{gameId, text, source, capturedAt, timezone}`, then refreshes `completedToday` from `GET /results/today` (also on sign-in and on a `chat_unlocked` frame). `accepted: false` throws `ResultException.Rejected(reason)`. If the POST fails with an IO error the result goes into the pending queue (tied to the user) and `ResultSyncWorker` retries it once the network is back; `submit` then returns `SubmitOutcome.QueuedOffline`. The server is idempotent, so a retry after an unseen success is harmless.
 - **Chat.** History is REST; the first page's `nextBefore` is remembered per room, so `loadOlder(before = null)` continues correctly. Live messages arrive over the shared socket and are merged by id (a `subscribed` confirmation, e.g. after a reconnect, re-reads the newest page to fill gaps). The socket exists only while a chat screen is collecting.
 - **Tests** use MockWebServer (`mockwebserver3`, with its WebSocket support): `app/src/test/.../data/remote/`.
 
