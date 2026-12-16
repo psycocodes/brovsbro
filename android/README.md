@@ -65,7 +65,7 @@ ui/                    theme (PLACEHOLDER until design tokens), navigation, shar
 
 ## Chat and leaderboards
 
-Models follow `backend/api/openapi.yaml` (`git show backend/v1-proposal:backend/api/openapi.yaml`); timestamps are epoch millis, parsed from the ISO `createdAt` by the HTTP layer.
+Models follow `backend/api/openapi.yaml`; timestamps are epoch millis, parsed from the ISO `createdAt` by the HTTP layer.
 
 - `data/model/ChatModels.kt`, `data/repository/ChatRepository.kt`: `messages(gameId, scope, groupId?): Flow<List<ChatMessage>>` (oldest first, live), `loadOlder(..., before)` (`ChatPage`, newest first, `nextBefore` cursor; `before = null` continues from the oldest message the flow emitted), `send(...)`, typed `ChatException.Locked` (`CHAT_LOCKED`) / `NotMember` / `RateLimited` / `Network`. Real impl: first REST page + WebSocket `message` frames.
 - `data/fake/FakeChatRepository.kt`: seeds 12 messages per room, enforces the lock via `ResultRepository.completedToday` (and group membership), simulates an incoming message every 20 s while the flow is collected, `receive(...)` for tests.

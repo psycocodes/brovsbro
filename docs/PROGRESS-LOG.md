@@ -24,6 +24,19 @@ Shared log for everyone working on Bro vs Bro: humans **and** their agents. Read
 
 ## Entries
 
+### 2026-12-16 — Letsbecool + Claude — Backend merged, Android v1 polish
+**Done:**
+- Backend merged to `main` (PR #2) with Kai's OK. 166 tests.
+- Since the entry below: both Android contract gaps are closed (`POST /groups/{id}/leave`, per-member `doneToday`).
+- Android: score / already submitted / saved offline after submitting, `brovsbro://join/CODE` invite links, group rename, splash screen, session token kept out of backups, lint in CI, a crashed game page no longer closes the app, and a debug-only viewer for captured share text.
+**Decisions:** Backend stack accepted by merging PR #2 (also in CLAUDE.md).
+**Needs:**
+- @Kai — the 11 open questions in `backend/README.md` are still open; current behaviour is the defaults listed there.
+- @Kai / owner — email provider, hosting + Postgres, Firebase project.
+- @Mohikshit — design tokens and screen specs; which game is Cut the Shape?
+**Next:** First run on a real phone: check that each game's Share button is captured and collect real share texts.
+**Links:** PR #2, `android/V1-CHECKLIST.md`
+
 ### 2026-12-11 — Letsbecool + Claude — Android v1 features + backend v1
 **Done:**
 - `android/V1-CHECKLIST.md`: the v1 checklist for Android (and the backend track). Tick items there as they land.

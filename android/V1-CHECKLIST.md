@@ -10,8 +10,6 @@ Status keys: `[x]` done · `[~]` in progress · `[ ]` open · **BLOCKED(@owner)*
 - [x] Wave 1 (all fake-backed features) on `android/v1`: APK builds, 116 unit tests pass (2026-12-11)
 - [x] Wave 2 (real API client) on `android/v1`: APK builds, 198 unit tests pass (2026-12-11)
 
-> Polish wave was stopped part-way (usage limit, 2026-12-11). Partial work, if any, is on branch `android/polish`; check its commits before redoing items.
-
 ## 1. Unblocked: build against fakes now, swap in the real API later
 
 Each item ships with an in-memory fake behind a repository interface, so the backend can replace it one endpoint at a time.
@@ -55,17 +53,19 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 
 ### Quality
 - [ ] Matcher: add real share-format signatures for Krillion, Minellion, Poople, Noillirk, Cut the Shape, Minute Cryptic (URL/name match only today)
-- [~] ViewModel unit tests (`kotlinx-coroutines-test`) for each screen with state (all but Profile)
-- [ ] Lint clean (`./gradlew lintDebug`) and wired into CI
-- [ ] Session token excluded from cloud backup (`allowBackup` rules) or moved to Keystore-backed storage
-- [ ] Platform splash screen (`core-splashscreen`) to cover session restore
-- [ ] Invite deep link: `brovsbro://join/CODE` (custom scheme, matches the backend `/join/:code` page) opens the join screen prefilled
-- [ ] Group rename UI (repository supports it)
+- [ ] `GameViewModel` unit tests (the other main ViewModels have them)
+- [x] `lintDebug` has no errors and runs in CI (warnings remain)
+- [x] A crashed game page shows an error with Retry instead of closing the app
+- [x] Session token and offline result queue excluded from backups
+- [x] Platform splash screen (`core-splashscreen`) to cover session restore
+- [x] Invite deep link: `brovsbro://join/CODE` (custom scheme, matches the backend `/join/:code` page) opens the join screen prefilled
+- [x] Group rename (creator only)
+- [ ] Let a group's creator leave (the backend hands the group over; the app only offers Leave to non-creators)
 - [ ] Every screen has a loading, empty and error state
 
 ## 2. Backend (built by Letsbecool + Claude with Kai's go-ahead, 2026-12-11)
 
-Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests. @Kai to review the stack and contract.
+Merged in PR #2 (2026-12-16): TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests. Kai OK'd the merge; the rules below are still open.
 
 ### Backend
 - [x] Scaffold, `backend/api/openapi.yaml` (full contract), DB schema, OTP auth, `/me`, `/games`, groups (31 tests)
@@ -75,7 +75,8 @@ Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite 
 - [x] Leaderboards: players / clans / group × day / week / all
 - [x] Chat: REST history + WebSocket, unlock only after an accepted result; `POST /devices` (no sending yet) (66 tests)
 - [x] `/join/:code` invite page with `og:` tags
-- [ ] **@Kai** review the 11 open questions in `backend/README.md` (unparseable unlocks chat, group bonus rule, clan aggregate, NYT reset time, …)
+- [ ] CI job for `backend/` (typecheck + tests)
+- [ ] **@Kai** answer the 11 open questions in `backend/README.md` (unparseable unlocks chat, group bonus rule, clan aggregate, NYT reset time, …)
 - [ ] **BLOCKED(owner)** Real email provider for OTP (needs an account + API key)
 - [ ] **BLOCKED(owner)** Hosting + managed Postgres (Railway / Render?)
 - [ ] **BLOCKED(owner)** Push: Firebase project for FCM; `POST /devices` + sends
@@ -88,9 +89,9 @@ Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite 
 - [x] Replace fakes endpoint by endpoint: auth, games, groups, results, leaderboards, chat
 - [x] Offline-safe result submission: persist pending results, retry with WorkManager
 - [x] Realtime chat over the WebSocket
-- [~] Contract gaps: `POST /groups/{id}/leave` + per-member `doneToday` done on backend (166 tests); Android wiring on unfinished branch `android/polish`
-- [ ] Return the submit outcome (score / duplicate / queued offline) to the UI instead of `Unit`
-- [ ] Sign-in: message for `AuthException.RateLimited` (429)
+- [x] Contract gaps: `POST /groups/{id}/leave` + per-member `doneToday`, backend and Android
+- [x] Return the submit outcome (score / duplicate / queued offline) to the UI instead of `Unit`
+- [x] Sign-in: message for `AuthException.RateLimited` (429)
 - [ ] End-to-end run on a device against `npm run dev` (`-Pbrovsbro.apiBaseUrl=http://10.0.2.2:3000`)
 - [ ] Invite links → Android App Links (`assetlinks.json` on the backend domain)
 
@@ -105,10 +106,13 @@ Branch `backend/v1-proposal`: TypeScript + Fastify + Postgres (Drizzle), PGlite 
 - [ ] Multi-line emoji share text survives the share target → submit screen (passed as an encoded nav arg)
 - [ ] App shows up in the share sheet from Chrome Custom Tabs and the NYT app
 - [ ] NYT login persists in the WebView; offline overlay + Retry; back walks WebView history
+- [ ] `brovsbro://join/CODE` opens the join screen with the code filled in
 - [ ] Clipboard paste works on Android 13+
 - [ ] Share arriving while signed out waits until sign-in, then opens the submit screen
 
 ## 5. Games — verify capture on a real device
+
+In a debug build, ⋮ → **Captured text (debug)** on the game screen shows and copies what the Share button produced.
 
 The share hook only matters if each game's Share button reaches it. Needs a phone or emulator; record results in `docs/games.md`.
 

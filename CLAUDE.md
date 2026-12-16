@@ -14,7 +14,7 @@ Local + global leaderboard for daily games. Friend groups play the same daily ga
 |---|---|---|
 | Repo layout | Monorepo: `android/`, `backend/`, `web/`, `design/`, `docs/` | Decided 2026-12-10 |
 | Android | Kotlin + Jetpack Compose, single activity; scaffolded in `android/` | Decided 2026-12-10 (Letsbecool) |
-| Backend | TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests; contract in `backend/api/openapi.yaml` | Work approved by Kai 2026-12-11; stack built by Letsbecool + Claude, Kai to review |
+| Backend | TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests; contract in `backend/api/openapi.yaml` | Merged 2026-12-16 with Kai's OK (PR #2); scoring/bonus/streak rules still open, see `backend/README.md` |
 | Web | Vite + React + TypeScript PWA, games linked out (not embedded) | Decided 2026-12-10 (stack); still needs an owner; see `docs/research/web-end.md` |
 | Completion detection | Proposal: game share text is the proof; clients capture it, backend parses/scores per game | Proposal; Kai to confirm (`docs/handouts/backend.md`) |
 
@@ -23,7 +23,8 @@ Local + global leaderboard for daily games. Friend groups play the same daily ga
 - `docs/PROGRESS-LOG.md`: shared session log (humans + agents)
 - `docs/games.md`: per-game URLs, account needs, share formats, open questions
 - `docs/research/`: investigations; `docs/handouts/`: per-workstream briefs
-- `android/README.md`: Android toolchain, code map, conventions
+- `android/README.md`: Android toolchain, code map, conventions; `android/V1-CHECKLIST.md`: what's left for v1
+- `backend/README.md`: how to run the backend, its rules, open questions for Kai; `backend/api/openapi.yaml`: the API contract
 
 ## Features
 
