@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.brovsbro.app.data.model.CaptureSource
 import com.brovsbro.app.feature.groups.inviteCodeFromLink
 import com.brovsbro.app.feature.submit.IncomingResult
@@ -14,6 +15,10 @@ import com.brovsbro.app.ui.theme.BroVsBroTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Must run before super.onCreate. Keeps the splash up until the persisted session is read,
+        // so a signed-in user never sees an empty frame or Sign-in flash by.
+        val auth = (application as BroVsBroApp).container.authRepository
+        installSplashScreen().setKeepOnScreenCondition { !auth.sessionRestored.value }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // On recreation (rotation, process restore) the launch intent is replayed; the share was already handled.

@@ -63,8 +63,9 @@ fun BroVsBroNavHost(navController: NavHostController = rememberNavController()) 
     val restored by auth.sessionRestored.collectAsStateWithLifecycle()
     val session by auth.session.collectAsStateWithLifecycle()
 
-    // Hold a blank frame until the persisted session is read, so a signed-in user never
-    // sees Sign-in flash by (and vice versa).
+    // The splash screen (MainActivity) already stays up until the persisted session is read. This
+    // guard remains because the first composition can run before that: the start destination below is
+    // picked once, so it must not be chosen from a not-yet-restored (signed-out) session.
     if (!restored) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         return

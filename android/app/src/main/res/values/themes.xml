@@ -1,4 +1,15 @@
 <resources>
     <!-- Window theme only. All in-app styling is Compose (ui/theme). -->
     <style name="Theme.BroVsBro" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!--
+      Launch theme for MainActivity (core-splashscreen). Held on screen until the session has been
+      restored (MainActivity.installSplashScreen). PLACEHOLDER: icon and colour are the placeholder
+      launcher mark until design hands over the real splash.
+    -->
+    <style name="Theme.BroVsBro.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.BroVsBro</item>
+    </style>
 </resources>
