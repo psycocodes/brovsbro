@@ -3,6 +3,8 @@ package com.brovsbro.app.game
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -79,6 +81,9 @@ fun GameWebView(
     @SuppressLint("JavascriptInterface")
     val webView = remember(gameId, state.generation) {
         WebView(context).apply {
+            // Without this the WebView is wrap_content, so pages see a viewport height of 0: `100vh`
+            // layouts collapse and NYT Connections refuses to render.
+            layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true // games keep streaks/state in localStorage
             settings.allowFileAccess = false
