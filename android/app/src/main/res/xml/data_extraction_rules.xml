@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ (API 31+). The session token (DataStore "session") and the offline results queue
+  (DataStore "pending_results", tied to a user) must not leave the device through cloud backup
+  or device-to-device transfer: a restored token would sign someone into a session the user
+  never started on that device. Everything else keeps backing up (allowBackup stays true).
+  Older versions: backup_rules.xml.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/session.preferences_pb" />
+        <exclude domain="file" path="datastore/pending_results.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/session.preferences_pb" />
+        <exclude domain="file" path="datastore/pending_results.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>
