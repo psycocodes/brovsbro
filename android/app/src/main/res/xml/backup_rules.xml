@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 and older (API 30-): auto backup rules. Same exclusions as data_extraction_rules.xml:
+  the session token and the pending-results queue stay off the cloud.
+-->
+<full-backup-content>
+    <exclude domain="file" path="datastore/session.preferences_pb" />
+    <exclude domain="file" path="datastore/pending_results.preferences_pb" />
+</full-backup-content>
