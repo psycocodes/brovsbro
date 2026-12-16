@@ -21,6 +21,12 @@ interface AuthRepository {
     /** `POST /auth/verify`: on success the session is persisted and emitted on [session]. */
     suspend fun verify(email: String, code: String)
 
+    /**
+     * `POST /auth/google {idToken}`: exchanges a Google id token for a session, like [verify]. Throws
+     * [com.brovsbro.app.data.model.AuthException.InvalidGoogleToken] / `GoogleNotConfigured` / `Network`.
+     */
+    suspend fun signInWithGoogle(idToken: String)
+
     /** Clears the persisted session. Always succeeds locally, even offline. */
     suspend fun signOut()
 

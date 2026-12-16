@@ -24,6 +24,12 @@ sealed class AuthException(message: String) : Exception(message) {
     /** 429 `RATE_LIMITED` (e.g. more than 5 login codes per 15 minutes). */
     class RateLimited(val retryAfterSeconds: Int? = null) : AuthException("Too many attempts")
 
+    /** 401 `INVALID_GOOGLE_TOKEN`: the backend could not verify the Google id token. */
+    class InvalidGoogleToken : AuthException("Google sign-in was rejected")
+
+    /** 503 `GOOGLE_NOT_CONFIGURED`: the backend has no Google client id set. */
+    class GoogleNotConfigured : AuthException("Google sign-in is not configured on the server")
+
     class Network : AuthException("Network error")
 }
 

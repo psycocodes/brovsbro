@@ -30,6 +30,8 @@ object ErrorCodes {
     const val NOT_FOUND = "NOT_FOUND"
     const val RATE_LIMITED = "RATE_LIMITED"
     const val CHAT_LOCKED = "CHAT_LOCKED"
+    const val INVALID_GOOGLE_TOKEN = "INVALID_GOOGLE_TOKEN"
+    const val GOOGLE_NOT_CONFIGURED = "GOOGLE_NOT_CONFIGURED"
 }
 
 /**

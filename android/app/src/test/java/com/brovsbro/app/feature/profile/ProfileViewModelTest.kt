@@ -39,6 +39,7 @@ class ProfileViewModelTest {
 
         override suspend fun startSignIn(email: String) = Unit
         override suspend fun verify(email: String, code: String) = Unit
+        override suspend fun signInWithGoogle(idToken: String) = Unit
         override suspend fun signOut() {
             signedOut = true
             _session.value = null

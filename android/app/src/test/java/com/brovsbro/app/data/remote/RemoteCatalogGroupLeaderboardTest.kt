@@ -30,6 +30,7 @@ class RemoteCatalogGroupLeaderboardTest {
         override val sessionRestored: StateFlow<Boolean> = MutableStateFlow(true)
         override suspend fun startSignIn(email: String) = Unit
         override suspend fun verify(email: String, code: String) = Unit
+        override suspend fun signInWithGoogle(idToken: String) = Unit
         override suspend fun signOut() = Unit
         override suspend fun me(): User = session.value!!.user
         override suspend fun updateDisplayName(name: String): User = session.value!!.user

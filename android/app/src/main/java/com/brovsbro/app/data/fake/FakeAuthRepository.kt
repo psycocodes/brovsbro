@@ -52,13 +52,27 @@ class FakeAuthRepository(
         delay(latencyMillis)
         if (!isPlausibleEmail(email)) throw AuthException.InvalidEmail()
         if (code.length != CODE_LENGTH || !code.all { it in '0'..'9' }) throw AuthException.InvalidCode()
-        val normalized = normalizeEmail(email)
+        signInAs(normalizeEmail(email), displayName = null)
+    }
+
+    /**
+     * Takes email and name from the id token's payload **without verifying it** (see
+     * [parseUnverifiedGoogleIdToken]); acceptable only because this fake has no server to ask.
+     */
+    override suspend fun signInWithGoogle(idToken: String) {
+        delay(latencyMillis)
+        val claims = parseUnverifiedGoogleIdToken(idToken)
+        if (claims == null || !isPlausibleEmail(claims.email)) throw AuthException.InvalidGoogleToken()
+        signInAs(normalizeEmail(claims.email), claims.name)
+    }
+
+    private suspend fun signInAs(normalizedEmail: String, displayName: String?) {
         val session = Session(
-            token = "fake-token-${normalized.hashCode()}",
+            token = "fake-token-${normalizedEmail.hashCode()}",
             user = User(
-                id = "u-${normalized.hashCode()}",
-                email = normalized,
-                displayName = normalized.substringBefore('@'),
+                id = "u-${normalizedEmail.hashCode()}",
+                email = normalizedEmail,
+                displayName = (displayName ?: normalizedEmail.substringBefore('@')).take(MAX_DISPLAY_NAME_LENGTH),
                 streakDays = 3,
                 totalPoints = 120,
             ),

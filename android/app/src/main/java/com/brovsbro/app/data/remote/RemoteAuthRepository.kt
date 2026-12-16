@@ -52,7 +52,16 @@ class RemoteAuthRepository(
     override suspend fun verify(email: String, code: String) {
         if (!isPlausibleEmail(email)) throw AuthException.InvalidEmail()
         if (code.length != CODE_LENGTH || !code.all { it in '0'..'9' }) throw AuthException.InvalidCode()
-        val session = call(AuthOp.VERIFY) { api.verifyLogin(VerifyLoginRequest(normalizeEmail(email), code)) }.toDomain()
+        completeSignIn(call(AuthOp.VERIFY) { api.verifyLogin(VerifyLoginRequest(normalizeEmail(email), code)) }.toDomain())
+    }
+
+    override suspend fun signInWithGoogle(idToken: String) {
+        if (idToken.isBlank()) throw AuthException.InvalidGoogleToken()
+        completeSignIn(call(AuthOp.GOOGLE) { api.googleLogin(GoogleLoginRequest(idToken)) }.toDomain())
+    }
+
+    /** What every successful login does: persist, publish, and tell the server the device time zone. */
+    private suspend fun completeSignIn(session: Session) {
         store.save(session)
         _session.value = session
         syncTimezone()
