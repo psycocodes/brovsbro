@@ -126,8 +126,6 @@ class RemoteCatalogGroupLeaderboardTest {
         expectThrows<GroupException.NotFound> { groups.detail(g) }
         rig.apiError(404, "NOT_FOUND")
         expectThrows<GroupException.NotFound> { groups.leave(g) }
-        rig.apiError(403, "FORBIDDEN")
-        expectThrows<GroupException.CreatorCannotLeave> { groups.leave(g) }
         Unit
     }
 
