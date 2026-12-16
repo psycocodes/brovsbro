@@ -71,6 +71,9 @@ fun GameWebView(
         ResultCaptureBridge(gameId) { latestOnResult.value(it) }
     }
 
+    // Lint false positive: ResultCaptureBridge.onResult is annotated @JavascriptInterface, but lint
+    // cannot see through the Kotlin generic argument here.
+    @SuppressLint("JavascriptInterface")
     val webView = remember(gameId) {
         WebView(context).apply {
             settings.javaScriptEnabled = true
