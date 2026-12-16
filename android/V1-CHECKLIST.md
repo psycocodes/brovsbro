@@ -19,6 +19,8 @@ Each item ships with an in-memory fake behind a repository interface, so the bac
 - [x] Session persisted (DataStore) so relaunch skips sign-in; start destination follows session
 - [x] Two-step sign-in screen: email → code, with resend and error states
 - [x] Profile screen: display name, streak, total points, sign out
+- [x] Google sign-in, app and backend (`POST /auth/google`)
+- [ ] **BLOCKED(@Letsbecool)** Google Cloud OAuth clients (one Web, one Android), then test a real sign-in; steps in `android/README.md`
 
 ### Result capture outside the WebView
 - [x] Android share target: `ACTION_SEND text/plain` opens the app with the shared text
@@ -107,7 +109,7 @@ Merged in PR #2 (2026-12-16): TypeScript + Fastify + Postgres (Drizzle), PGlite 
 - [ ] App shows up in the share sheet from Chrome Custom Tabs and the NYT app
 - [ ] NYT login persists in the WebView; offline overlay + Retry; back walks WebView history
 - [ ] `brovsbro://join/CODE` opens the join screen with the code filled in
-- [ ] Clipboard paste works on Android 13+
+- [x] Clipboard paste works on Android 13+ (Android 17)
 - [ ] Share arriving while signed out waits until sign-in, then opens the submit screen
 
 ## 5. Games — verify capture on a real device
@@ -116,8 +118,11 @@ In a debug build, ⋮ → **Captured text (debug)** on the game screen shows and
 
 The share hook only matters if each game's Share button reaches it. Needs a phone or emulator; record results in `docs/games.md`.
 
-- [ ] Wordle · Connections · NYT Mini · NYT Crossword (login) · Globle · Worldle
-- [ ] Krillion · Noillirk · Minellion · Minute Cryptic · Poople
+All 12 games open on a phone (2026-12-16). Share button captured so far:
+
+- [x] Wordle · Krillion (Share and Copy)
+- [ ] Connections · Globle · Worldle · Noillirk · Minellion · Minute Cryptic · Poople
+- [ ] NYT Mini · NYT Crossword: both ask for a subscription; decide whether they stay in v1
 - [ ] **BLOCKED(@Mohikshit)** Cut the Shape (which game?) · **BLOCKED(@all)** neal.fun (which games?)
 
 ## 6. Release
