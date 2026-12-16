@@ -1,47 +1,53 @@
 package com.brovsbro.app.feature.game
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import com.brovsbro.app.game.ExternalBrowser
-import com.brovsbro.app.game.GameWebViewState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.brovsbro.app.BuildConfig
 import com.brovsbro.app.data.model.CaptureSource
 import com.brovsbro.app.data.model.CapturedResult
 import com.brovsbro.app.data.model.CompletionSignal
 import com.brovsbro.app.data.model.Game
 import com.brovsbro.app.data.model.SubmitOutcome
-import com.brovsbro.app.feature.submit.summary
 import com.brovsbro.app.data.repository.GameRepository
 import com.brovsbro.app.data.repository.ResultRepository
+import com.brovsbro.app.feature.submit.summary
+import com.brovsbro.app.game.ExternalBrowser
 import com.brovsbro.app.game.GameWebView
+import com.brovsbro.app.game.GameWebViewState
 import com.brovsbro.app.ui.appContainer
 import com.brovsbro.app.ui.components.ScreenScaffold
 import kotlinx.coroutines.CancellationException
@@ -74,7 +80,13 @@ class GameViewModel(
     /** What the last capture came to (score, already in, or queued offline); null until one is submitted. */
     val outcome: StateFlow<SubmitOutcome?> = _outcome.asStateFlow()
 
+    private val _lastCapture = MutableStateFlow<CapturedResult?>(null)
+
+    /** The raw text behind the last capture, for checking share formats in debug builds. */
+    val lastCapture: StateFlow<CapturedResult?> = _lastCapture.asStateFlow()
+
     fun onResultCaptured(result: CapturedResult) {
+        _lastCapture.value = result
         viewModelScope.launch {
             // Fire and forget: a rejected result must not crash the screen; `done` follows completedToday.
             try {
@@ -104,7 +116,9 @@ fun GameScreen(gameId: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
 
     val context = LocalContext.current
     val webState = remember(gameId) { GameWebViewState() }
+    val lastCapture by vm.lastCapture.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
+    var showCapture by remember { mutableStateOf(false) }
     var showShareBackHint by remember { mutableStateOf(false) }
 
     ScreenScaffold(
@@ -136,6 +150,15 @@ fun GameScreen(gameId: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
                         }
                     },
                 )
+                if (BuildConfig.DEBUG) {
+                    DropdownMenuItem(
+                        text = { Text("Captured text (debug)") },
+                        onClick = {
+                            menuOpen = false
+                            showCapture = true
+                        },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -157,6 +180,36 @@ fun GameScreen(gameId: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
             }
         }
     }
+
+    if (showCapture) CaptureDebugDialog(lastCapture, onDismiss = { showCapture = false })
+}
+
+/** Debug builds only: shows exactly what the share hook caught, so real share formats can be collected. */
+@Composable
+private fun CaptureDebugDialog(capture: CapturedResult?, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(capture?.let { "Captured via ${it.source}" } ?: "Nothing captured yet") },
+        text = {
+            Text(
+                capture?.text ?: "Finish the game and tap its Share button, then check here again.",
+                Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = {
+            if (capture != null) {
+                TextButton(
+                    onClick = {
+                        context.getSystemService(ClipboardManager::class.java)
+                            .setPrimaryClip(ClipData.newPlainText("Captured result", "${capture.gameId} (${capture.source})\n${capture.text}"))
+                        onDismiss()
+                    },
+                ) { Text("Copy") }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 @Composable

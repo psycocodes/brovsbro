@@ -32,6 +32,14 @@ class GameWebViewState {
     var canGoBack by mutableStateOf(false)
         internal set
 
+    /** True once the page's renderer process died; that WebView is unusable and must be replaced. */
+    var crashed by mutableStateOf(false)
+        private set
+
+    /** Bumped to make [GameWebView] build a fresh WebView after a crash. */
+    internal var generation by mutableIntStateOf(0)
+        private set
+
     val isLoading: Boolean get() = error == null && progress in 0..99
 
     private var webView: WebView? = null
@@ -42,12 +50,27 @@ class GameWebViewState {
         startUrl = url
     }
 
-    internal fun detach() {
+    /** No-op if [view] was already replaced: after a crash the new one attaches before the old is disposed. */
+    internal fun detach(view: WebView) {
+        if (webView === view) webView = null
+    }
+
+    internal fun onRendererGone() {
         webView = null
+        crashed = true
+        canGoBack = false
+        error = GameLoadError(startUrl, offline = false, description = "The game stopped working.")
     }
 
     /** Reloads the current page, or retries the failed one if the last load errored. */
     fun reload() {
+        if (crashed) {
+            crashed = false
+            error = null
+            progress = 0
+            generation++
+            return
+        }
         val view = webView ?: return
         val failedUrl = error?.url ?: startUrl.takeIf { error != null }
         error = null
