@@ -106,6 +106,33 @@ class GroupDetailViewModelTest {
     }
 
     @Test
+    fun `creator renames the group and blank names are rejected locally`() = runTest {
+        val vm = vm("g2")
+        advanceUntilIdle()
+
+        vm.rename("   ")
+        assertEquals(GroupError.INVALID_NAME, vm.state.value.actionError)
+        vm.dismissActionError()
+
+        vm.rename("  Study crew ")
+        advanceUntilIdle()
+
+        assertNull(vm.state.value.actionError)
+        assertEquals("Study crew", vm.state.value.detail!!.name)
+        assertEquals("Study crew", groups.detail("g2").name)
+    }
+
+    @Test
+    fun `non-creator rename is rejected`() = runTest {
+        val vm = vm("g1")
+        advanceUntilIdle()
+        vm.rename("Mine now")
+        advanceUntilIdle()
+        assertEquals(GroupError.NOT_CREATOR, vm.state.value.actionError)
+        assertEquals("Hostel 4B", vm.state.value.detail!!.name)
+    }
+
+    @Test
     fun `emptying the games list is rejected`() = runTest {
         val vm = vm("g2")
         advanceUntilIdle()

@@ -17,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brovsbro.app.BuildConfig
 import com.brovsbro.app.data.model.Game
 import com.brovsbro.app.data.model.GroupDetail
+import com.brovsbro.app.data.model.MAX_GROUP_NAME_LENGTH
 import com.brovsbro.app.data.model.inviteShareText
 import com.brovsbro.app.ui.appContainer
 import com.brovsbro.app.ui.components.ErrorState
@@ -66,6 +68,7 @@ fun GroupDetailScreen(groupId: String, onBack: () -> Unit) {
 
     var editingGames by rememberSaveable { mutableStateOf(false) }
     var confirmingLeave by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
 
     val detail = state.detail
     ScreenScaffold(title = detail?.name ?: "Group", onBack = onBack) { padding ->
@@ -145,6 +148,13 @@ fun GroupDetailScreen(groupId: String, onBack: () -> Unit) {
                     }
                     item {
                         OutlinedButton(
+                            onClick = { renaming = true },
+                            enabled = !state.isWorking,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) { Text("Rename group") }
+                    }
+                    item {
+                        OutlinedButton(
                             onClick = { editingGames = true },
                             enabled = !state.isWorking,
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -175,6 +185,16 @@ fun GroupDetailScreen(groupId: String, onBack: () -> Unit) {
             },
         )
     }
+    if (renaming && detail != null) {
+        RenameGroupDialog(
+            currentName = detail.name,
+            onDismiss = { renaming = false },
+            onSave = { name ->
+                renaming = false
+                vm.rename(name)
+            },
+        )
+    }
     if (confirmingLeave) {
         AlertDialog(
             onDismissRequest = { confirmingLeave = false },
@@ -194,6 +214,28 @@ private fun SectionTitle(text: String) {
         text,
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun RenameGroupDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(currentName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename group") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(MAX_GROUP_NAME_LENGTH) },
+                label = { Text("Group name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = { onSave(name) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 

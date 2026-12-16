@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.brovsbro.app.data.model.Game
 import com.brovsbro.app.data.model.GroupDetail
 import com.brovsbro.app.data.model.GroupTodayProgress
+import com.brovsbro.app.data.model.MAX_GROUP_NAME_LENGTH
 import com.brovsbro.app.data.model.PlayerLeaderboardEntry
 import com.brovsbro.app.data.repository.GameRepository
 import com.brovsbro.app.data.repository.GroupRepository
@@ -110,6 +111,17 @@ class GroupDetailViewModel(
     }
 
     fun setClan(isClan: Boolean) = write { groups.update(groupId, isClan = isClan) }
+
+    /** Creator only (the repository rejects anyone else with [GroupError.NOT_CREATOR]). A blank or over-long name is rejected before any call. */
+    fun rename(name: String) {
+        val trimmed = name.trim()
+        if (trimmed == _state.value.detail?.name) return
+        if (trimmed.isEmpty() || trimmed.length > MAX_GROUP_NAME_LENGTH) {
+            _state.update { it.copy(actionError = GroupError.INVALID_NAME) }
+            return
+        }
+        write { groups.update(groupId, name = trimmed) }
+    }
 
     fun setGames(gameIds: List<String>) = write { groups.update(groupId, gameIds = gameIds) }
 
