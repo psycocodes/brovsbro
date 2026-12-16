@@ -22,6 +22,15 @@ export function connectionsText(date: string, mistakes = 0): string {
   return `Connections\nPuzzle #${n}\n${wrong ? wrong + '\n' : ''}🟨🟨🟨🟨\n🟩🟩🟩🟩\n🟦🟦🟦🟦\n🟪🟪🟪🟪`;
 }
 
+/** Krillion #1 = 2026-07-16 (one puzzle number: #154 = 2026-12-16). */
+export function krillionNo(date: string): number {
+  return (Date.parse(date) - Date.parse('2026-07-16')) / DAY + 1;
+}
+
+export function krillionText(date: string, score = 355): string {
+  return `Krillion #${krillionNo(date)} 🦐\n${score}\n\n🦑🦑🐟🐟🏮🐟🦑`;
+}
+
 export function submit(api: Api, gameId: string, text: string, extra: { source?: string; timezone?: string } = {}) {
   return api.post('/results', {
     gameId,

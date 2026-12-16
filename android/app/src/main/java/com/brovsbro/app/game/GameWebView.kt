@@ -3,6 +3,8 @@ package com.brovsbro.app.game
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -79,6 +81,9 @@ fun GameWebView(
     @SuppressLint("JavascriptInterface")
     val webView = remember(gameId, state.generation) {
         WebView(context).apply {
+            // Without this the WebView is wrap_content, so pages see a viewport height of 0: `100vh`
+            // layouts collapse and NYT Connections refuses to render.
+            layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true // games keep streaks/state in localStorage
             settings.allowFileAccess = false
@@ -102,12 +107,21 @@ fun GameWebView(
             webViewClient = object : WebViewClient() {
                 private var firstLoadFinished = false
 
+                // The page being loaded, including through redirects; view.url lags behind it.
+                private var pageUrl = url
+
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     if (!request.isForMainFrame) return false
                     // Let the very first load follow server redirects, even to another domain.
-                    if (request.isRedirect && !firstLoadFinished) return false
+                    if (request.isRedirect && !firstLoadFinished) {
+                        pageUrl = request.url.toString()
+                        return false
+                    }
                     return when (GameNavigationPolicy.decide(url, request.url.toString())) {
-                        GameNavigationPolicy.Decision.STAY -> false
+                        GameNavigationPolicy.Decision.STAY -> {
+                            pageUrl = request.url.toString()
+                            false
+                        }
                         GameNavigationPolicy.Decision.OPEN_EXTERNAL -> {
                             ExternalBrowser.open(view.context, request.url.toString())
                             true
@@ -117,6 +131,7 @@ fun GameWebView(
                 }
 
                 override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                    if (url != null) pageUrl = url
                     state.error = null
                     state.canGoBack = view.canGoBack()
                 }
@@ -143,6 +158,8 @@ fun GameWebView(
 
                 override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
                     handler.cancel() // never proceed past a bad certificate
+                    // Also called for embedded ads and trackers; those must not hide a working game.
+                    if (!GameNavigationPolicy.isPageHost(pageUrl, error.url)) return
                     state.error = GameLoadError(error.url, offline = false, description = "Secure connection failed")
                 }
 

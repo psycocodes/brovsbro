@@ -59,6 +59,14 @@ export const SCORING = {
     ],
     floor: 10,
   } satisfies TimeCurve,
+  /**
+   * Krillion, from the game's own results screen (read 2026-12-16): tiers are 0-150 Plankton,
+   * 151-250 Schooler, 251-350 Rare, 351-449 Deep cut, 450+ "One in a krillion" (top tier).
+   * normalized = min(score / topTierScore, 1) * 100, so the top tier is full marks.
+   * `maxScore` is only a plausibility limit: 7 prompts, each worth at most 100 per third-party
+   * guides, so a score above 700 is rejected as unparseable. Revisit if a real share exceeds it.
+   */
+  krillion: { promptCount: 7, maxPerPrompt: 100, maxScore: 7 * 100, topTierScore: 450 },
   /** Games with no known share format: participation credit only. */
   genericParticipation: 50,
 } as const;
@@ -71,6 +79,8 @@ export const SCORING = {
  *
  * - wordle: #0 = 2021-06-19 (verified: #1000 = 2024-03-15).
  * - connections: #1 = 2023-06-12 (verified against dated puzzles: #912 = 2025-12-09, #1048 = 2026-04-24).
+ * - krillion: #1 = 2026-07-16 (one puzzle number only: #154 shared on 2026-12-16 in Asia/Kolkata; fits the
+ *   July 2026 launch, but nothing else confirms it, so re-check when a second share is seen).
  * - worldle: #0 = 2022-01-21 (cross-checked only from a third-party page listing #1775 = 2026-12-01;
  *   not confirmed from the game itself).
  */
@@ -78,6 +88,7 @@ export const PUZZLE_EPOCHS: Readonly<Record<string, { epoch: string; firstNumber
   wordle: { epoch: '2021-06-19', firstNumber: 0 },
   connections: { epoch: '2023-06-12', firstNumber: 1 },
   worldle: { epoch: '2022-01-21', firstNumber: 0 },
+  krillion: { epoch: '2026-07-16', firstNumber: 1 },
 };
 
 /** A puzzle dated within this many days of the player's game-day is accepted (timezone skew). */

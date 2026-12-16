@@ -11,30 +11,45 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.brovsbro.app.BuildConfig
 import com.brovsbro.app.ui.appContainer
 import com.brovsbro.app.ui.components.PlaceholderNote
 import com.brovsbro.app.ui.components.ScreenScaffold
 
 /**
- * Email is the single identity (CLAUDE.md). Two steps: email, then the 6-digit code.
+ * With a Google client id configured, "Continue with Google" is the one main action and the email
+ * code flow is a small link (debug builds only). Without one, the email flow is the whole screen.
+ * Email is the single identity (CLAUDE.md). Email flow: two steps, email then the 6-digit code.
  * Success is not reported here: the nav host reacts to the session becoming non-null.
  */
 @Composable
 fun SignInScreen() {
     val container = appContainer()
-    val vm = viewModel { SignInViewModel(container.authRepository) }
+    val vm = viewModel {
+        SignInViewModel(
+            container.authRepository,
+            googleEnabled = container.googleSignInEnabled,
+            emailFallbackAllowed = BuildConfig.DEBUG,
+        )
+    }
     val state by vm.state.collectAsStateWithLifecycle()
+    // Must be the Activity: it hosts the account sheet. Kept in the composition, never in the ViewModel.
+    val context = LocalContext.current
+    val google = remember(context) { container.googleSignInClient(context) }
 
     SignInContent(
         state = state,
@@ -44,6 +59,9 @@ fun SignInScreen() {
         onSubmitCode = vm::submitCode,
         onResend = vm::resend,
         onChangeEmail = vm::changeEmail,
+        onGoogleSignIn = { vm.signInWithGoogle(google) },
+        onShowEmailFlow = vm::showEmailFlow,
+        onShowGoogleFlow = vm::showGoogleFlow,
     )
 }
 
@@ -56,24 +74,56 @@ internal fun SignInContent(
     onSubmitCode: () -> Unit,
     onResend: () -> Unit,
     onChangeEmail: () -> Unit,
+    onGoogleSignIn: () -> Unit = {},
+    onShowEmailFlow: () -> Unit = {},
+    onShowGoogleFlow: () -> Unit = {},
 ) {
     ScreenScaffold(
         title = "Bro vs Bro",
-        onBack = if (state.step == SignInStep.CODE && !state.isLoading) onChangeEmail else null,
+        onBack = if (state.showEmailFlow && state.step == SignInStep.CODE && !state.isLoading) onChangeEmail else null,
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).imePadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            when (state.step) {
-                SignInStep.EMAIL -> EmailStep(state, onEmailChange, onSubmitEmail)
-                SignInStep.CODE -> CodeStep(state, onCodeChange, onSubmitCode, onResend, onChangeEmail)
+            if (state.showEmailFlow) {
+                when (state.step) {
+                    SignInStep.EMAIL -> EmailStep(state, onEmailChange, onSubmitEmail)
+                    SignInStep.CODE -> CodeStep(state, onCodeChange, onSubmitCode, onResend, onChangeEmail)
+                }
+                if (state.googleEnabled && state.step == SignInStep.EMAIL) {
+                    TextButton(onClick = onShowGoogleFlow, enabled = !state.isLoading) { Text("Continue with Google instead") }
+                }
+            } else {
+                GoogleStep(state, onGoogleSignIn, onShowEmailFlow)
             }
             state.error?.let {
                 Text(it.message(state.retryAfterSeconds), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             if (state.isLoading) CircularProgressIndicator()
             PlaceholderNote("sign-in layout and copy are unstyled until the design spec lands")
+        }
+    }
+}
+
+@Composable
+private fun GoogleStep(state: SignInUiState, onGoogleSignIn: () -> Unit, onShowEmailFlow: () -> Unit) {
+    Text("Welcome to Bro vs Bro", style = MaterialTheme.typography.headlineSmall)
+    Text(
+        "Sign in with the Google account you want as your identity across every game.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    // Neutral outlined button with Google's wording. Their logo asset is not bundled yet (placeholder).
+    OutlinedButton(
+        onClick = onGoogleSignIn,
+        enabled = state.canTryGoogle,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text("Continue with Google")
+    }
+    if (state.emailFallbackAllowed) {
+        TextButton(onClick = onShowEmailFlow, enabled = !state.isLoading) {
+            Text("Use an email code instead", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -142,5 +192,8 @@ internal fun SignInError.message(retryAfterSeconds: Int? = null): String = when 
             "Too many codes requested. Try again in a few minutes."
         }
     SignInError.NETWORK -> "Can't reach the server. Check your connection and try again."
+    SignInError.GOOGLE_NO_ACCOUNT -> "No Google account found on this device. Add one in Settings, then try again."
+    SignInError.GOOGLE_FAILED -> "Google sign-in didn't work. Try again."
+    SignInError.GOOGLE_NOT_CONFIGURED -> "Google sign-in isn't set up on the server yet."
     SignInError.UNKNOWN -> "Something went wrong. Try again."
 }

@@ -2,9 +2,34 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { createDb } from '../src/db/client.js';
 import { MemoryEmailSender } from '../src/email/sender.js';
+import {
+  InvalidGoogleTokenError,
+  type GoogleIdentity,
+  type GoogleVerifier,
+} from '../src/modules/auth/google.js';
+
+/** Google verifier double: only tokens registered in `tokens` are valid. Never touches the network. */
+export class FakeGoogleVerifier implements GoogleVerifier {
+  readonly tokens = new Map<string, GoogleIdentity>();
+  readonly seen: string[] = [];
+
+  async verifyIdToken(idToken: string): Promise<GoogleIdentity> {
+    this.seen.push(idToken);
+    const identity = this.tokens.get(idToken);
+    if (!identity) throw new InvalidGoogleTokenError();
+    return identity;
+  }
+}
+
+export interface TestAppOptions {
+  /** Defaults to a FakeGoogleVerifier; pass `null` to build an app with Google sign-in unconfigured. */
+  google?: GoogleVerifier | null;
+}
 
 export interface TestApp {
   app: FastifyInstance;
+  /** The verifier injected into the app (a FakeGoogleVerifier unless overridden). */
+  google: GoogleVerifier | null;
   emails: MemoryEmailSender;
   /** Move the injected clock forward. */
   advance(ms: number): void;
@@ -29,7 +54,8 @@ export interface Res {
 }
 
 /** A fresh in-memory PGlite + app per call. Use one per test file (beforeAll). */
-export async function createTestApp(): Promise<TestApp> {
+export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
+  const google = opts.google === undefined ? new FakeGoogleVerifier() : opts.google;
   const handle = await createDb({ DATABASE_URL: undefined, DATA_DIR: '' }, { memory: true });
   await handle.migrate();
   const emails = new MemoryEmailSender();
@@ -39,6 +65,7 @@ export async function createTestApp(): Promise<TestApp> {
       db: handle.db,
       env: { AUTH_SECRET: 'test-secret', NODE_ENV: 'test' },
       emailSender: emails,
+      ...(google ? { googleVerifier: google } : {}),
       now: () => new Date(nowMs),
     },
   });
@@ -68,6 +95,7 @@ export async function createTestApp(): Promise<TestApp> {
 
   return {
     app,
+    google,
     emails,
     advance: (ms) => {
       nowMs += ms;

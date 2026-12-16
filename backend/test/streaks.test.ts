@@ -53,7 +53,7 @@ describe('streakDays on GET /me', () => {
 
   it('several games on one day still count as one day', async () => {
     await submit(t.api(ann), 'connections', connectionsText(dateNow()));
-    await submit(t.api(ann), 'krillion', 'done');
+    await submit(t.api(ann), 'noillirk', 'done');
     expect(await streak(ann)).toBe(1);
   });
 
@@ -88,7 +88,7 @@ describe('streakDays on GET /me', () => {
     // Auckland is far ahead of UTC; a result dated "yesterday" in UTC may be today there.
     const cy = (await t.login('cy@example.com')).token;
     await t.api(cy).patch('/me', { timezone: 'Pacific/Auckland' });
-    await submit(t.api(cy), 'krillion', 'done');
+    await submit(t.api(cy), 'noillirk', 'done');
     expect(await streak(cy)).toBe(1);
   });
 

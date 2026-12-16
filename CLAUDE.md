@@ -15,6 +15,7 @@ Local + global leaderboard for daily games. Friend groups play the same daily ga
 | Repo layout | Monorepo: `android/`, `backend/`, `web/`, `design/`, `docs/` | Decided 2026-12-10 |
 | Android | Kotlin + Jetpack Compose, single activity; scaffolded in `android/` | Decided 2026-12-10 (Letsbecool) |
 | Backend | TypeScript + Fastify + Postgres (Drizzle), PGlite for dev/tests; contract in `backend/api/openapi.yaml` | Merged 2026-12-16 with Kai's OK (PR #2); scoring/bonus/streak rules still open, see `backend/README.md` |
+| Sign-in | Google sign-in is the main method; email codes stay as a fallback for development | Requested by Letsbecool 2026-12-16; Kai to review the endpoint (`POST /auth/google`) |
 | Web | Vite + React + TypeScript PWA, games linked out (not embedded) | Decided 2026-12-10 (stack); still needs an owner; see `docs/research/web-end.md` |
 | Completion detection | Proposal: game share text is the proof; clients capture it, backend parses/scores per game | Proposal; Kai to confirm (`docs/handouts/backend.md`) |
 

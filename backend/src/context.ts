@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Env } from './config/env.js';
 import type { Db } from './db/client.js';
 import type { EmailSender } from './email/sender.js';
+import type { GoogleVerifier } from './modules/auth/google.js';
 
 /**
  * Everything a service needs, passed explicitly (no globals) so tests can swap pieces:
@@ -11,6 +12,8 @@ export interface AppContext {
   db: Db;
   env: Pick<Env, 'AUTH_SECRET' | 'NODE_ENV'>;
   emailSender: EmailSender;
+  /** Absent when GOOGLE_CLIENT_IDS is unset; POST /auth/google then answers 503 GOOGLE_NOT_CONFIGURED. */
+  googleVerifier?: GoogleVerifier;
   /** Injectable clock. Services must use this instead of `new Date()`. */
   now: () => Date;
 }

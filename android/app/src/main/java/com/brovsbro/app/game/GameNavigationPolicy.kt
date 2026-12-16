@@ -42,6 +42,15 @@ object GameNavigationPolicy {
     }
 
     /**
+     * Whether a failed request to [failedUrl] is the page itself ([pageUrl]) rather than something
+     * embedded in it. SSL errors carry no frame info, and ad networks on game pages fail often.
+     */
+    fun isPageHost(pageUrl: String, failedUrl: String): Boolean {
+        val page = parse(pageUrl)?.host
+        return !page.isNullOrEmpty() && page == parse(failedUrl)?.host
+    }
+
+    /**
      * Last two host labels, or three under a known multi-part public suffix. There is no full
      * Public Suffix List on device, so the list below covers common ones; an unlisted suffix
      * errs toward "same site" only for hosts that really share those labels.

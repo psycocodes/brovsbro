@@ -58,6 +58,7 @@ class ShareTextGameMatcher(private val catalog: List<Game>) {
         if (WORDLE.containsMatchIn(text)) add("wordle")
         if (CONNECTIONS.containsMatchIn(text)) add("connections")
         if (WORLDLE.containsMatchIn(text)) add("worldle")
+        if (KRILLION.containsMatchIn(text)) add("krillion")
         if (GLOBLE_STATS.containsMatchIn(text) && GLOBE_EMOJI.containsMatchIn(text)) add("globle")
         // NYT crossword family: "I solved the ... Mini Crossword in 0:32" vs "... Daily Crossword in 12:34".
         text.lineSequence()
@@ -108,6 +109,9 @@ class ShareTextGameMatcher(private val catalog: List<Game>) {
 
         // "#Worldle #1234 (11/12/2026) 3/6 (100%)"
         val WORLDLE = Regex("""#Worldle\b""", RegexOption.IGNORE_CASE)
+
+        // "Krillion #154 🦐\n355\n\n🦑🦑🐟🐟🏮🐟🦑" (real share, 2026-12-16)
+        val KRILLION = Regex("""^\s*Krillion\s*#\s*[\d,]+""", OPTS)
 
         // Globle: "🌎 Dec 11, 2026 🌎\n🔥 2 | Avg. Guesses: 4.64"
         val GLOBLE_STATS = Regex("""Avg\.?\s*Guesses\s*:""", RegexOption.IGNORE_CASE)

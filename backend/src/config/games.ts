@@ -86,7 +86,7 @@ export const GAMES: readonly GameConfig[] = [
     weight: 1,
   },
   {
-    // VERIFY: share format and reset time.
+    // Share format parsed from one real sample (parsers/krillion.ts). VERIFY the reset time.
     id: 'krillion',
     name: 'Krillion',
     url: 'https://krillion.io',

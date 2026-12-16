@@ -11,8 +11,10 @@ info:
 
     ## Conventions
 
-    - **Auth:** opaque bearer token from `POST /auth/verify`, sent as `Authorization: Bearer <token>`.
-      Email is the single identity across all games. Login is a 6-digit one-time code (10 minute expiry).
+    - **Auth:** opaque bearer token from `POST /auth/verify` (email code) or `POST /auth/google`
+      (Google sign-in), sent as `Authorization: Bearer <token>`. Email is the single identity across
+      all games and login methods: the same address via code and via Google is the same user.
+      An email code is 6 digits (10 minute expiry).
     - **Errors:** every non-2xx response has the body `{ "error": { "code", "message" } }`
       (see `ErrorResponse`). `code` is stable and meant for programs; `message` is for humans.
     - **IDs:** users and groups use UUIDs. Games use short slug ids (`wordle`, `nyt-mini`, ...) that
@@ -168,6 +170,50 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401':
           description: Wrong, expired or already used code (`INVALID_CODE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/google:
+    post:
+      tags: [Auth]
+      operationId: loginWithGoogle
+      summary: Sign in with a Google ID token
+      description: |
+        Exchanges a Google ID token (from Google Sign-In on the client) for the same session as
+        `POST /auth/verify`. The server verifies the signature against Google's published keys, the
+        issuer (`accounts.google.com` or `https://accounts.google.com`), expiry, that the audience is
+        one of the OAuth client ids configured in `GOOGLE_CLIENT_IDS`, and `email_verified`.
+
+        The lowercased email is the identity: the same address used with an email code is the same
+        user. On first login the account is created, with the token's `given_name` (else `name`) as
+        display name if it is 1 to 40 characters after trimming, otherwise the part of the email
+        before the `@`. An existing user's name is never changed.
+
+        Every bad token (forged, expired, wrong audience or issuer, unverified email, ...) gets the
+        same `401 INVALID_GOOGLE_TOKEN`; the response never says which check failed. If the server
+        has no `GOOGLE_CLIENT_IDS`, it answers `503 GOOGLE_NOT_CONFIGURED`.
+      security: []
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoogleLoginRequest' }
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Invalid Google ID token (`INVALID_GOOGLE_TOKEN`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: Google sign-in is not configured on this server (`GOOGLE_NOT_CONFIGURED`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -422,8 +468,17 @@ paths:
         later replaces that placeholder with the real score. If the flag is turned off they are rejected
         (`accepted: false`, `reason: UNPARSEABLE`, nothing stored).
 
-        Games with no known share format (Krillion, Noillirk, Minellion, Cut the Shape, Poople,
-        Minute Cryptic) accept any non-blank text for a flat participation score.
+        Krillion shares (`Krillion #154 🦐`, the score on the next line, then one emoji per prompt)
+        are parsed: the puzzle number is validated against the date like Wordle's, and the score is
+        normalised as `min(score / 450, 1) * 100` (450 is the game's top tier, so full marks). A score
+        above 700, the plausibility limit, is treated as unparseable.
+        Krillion text that does not parse is unparseable like any other parsed game (stored with
+        0 points under the policy above), not given participation credit. Krillion text sent for
+        another game is `WRONG_GAME`.
+
+        Games with no known share format (Noillirk, Minellion, Cut the Shape, Poople, Minute
+        Cryptic) accept any non-blank text for a flat participation score, except that a
+        recognisable share of a parsed game is `WRONG_GAME`.
 
         Timezone: a valid IANA `timezone` in the body decides the player's game-day for this
         submission and, when it differs from the stored profile timezone, is saved to the profile
@@ -669,7 +724,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: Opaque session token returned by `POST /auth/verify`.
+      description: Opaque session token returned by `POST /auth/verify` or `POST /auth/google`.
 
   parameters:
     GroupId:
@@ -743,6 +798,8 @@ components:
         - VALIDATION_ERROR
         - UNAUTHORIZED
         - INVALID_CODE
+        - INVALID_GOOGLE_TOKEN
+        - GOOGLE_NOT_CONFIGURED
         - FORBIDDEN
         - NOT_FOUND
         - CONFLICT
@@ -779,6 +836,16 @@ components:
       properties:
         email: { $ref: '#/components/schemas/Email' }
         code: { type: string, pattern: '^[0-9]{6}$', examples: ['042137'] }
+    GoogleLoginRequest:
+      type: object
+      required: [idToken]
+      additionalProperties: false
+      properties:
+        idToken:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          description: The Google ID token (a JWT) obtained by the client's Google Sign-In.
     AuthSession:
       type: object
       required: [token, user]

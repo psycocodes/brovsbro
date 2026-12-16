@@ -32,7 +32,14 @@ data class ProfileUiState(
 
 enum class ProfileError { INVALID_NAME, NETWORK, UNKNOWN }
 
-class ProfileViewModel(private val auth: AuthRepository) : ViewModel() {
+/**
+ * [clearGoogleState] runs on every sign-out so the next Google sign-in can pick another account. It must be
+ * non-blocking and best effort (it outlives this ViewModel); a failure there never blocks the sign-out.
+ */
+class ProfileViewModel(
+    private val auth: AuthRepository,
+    private val clearGoogleState: () -> Unit = {},
+) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileUiState(user = auth.session.value?.user))
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
@@ -81,6 +88,7 @@ class ProfileViewModel(private val auth: AuthRepository) : ViewModel() {
 
     /** The nav host sends the user to Sign-in once the session goes null. */
     fun signOut() {
+        clearGoogleState()
         viewModelScope.launch { auth.signOut() }
     }
 }

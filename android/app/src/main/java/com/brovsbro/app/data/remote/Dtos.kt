@@ -27,6 +27,9 @@ data class StartLoginRequest(val email: String)
 data class VerifyLoginRequest(val email: String, val code: String)
 
 @Serializable
+data class GoogleLoginRequest(val idToken: String)
+
+@Serializable
 data class UserDto(
     val id: String,
     val email: String,

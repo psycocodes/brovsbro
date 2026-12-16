@@ -32,6 +32,8 @@ curl -X POST localhost:3000/auth/verify -H 'content-type: application/json' -d '
 curl localhost:3000/me -H 'authorization: Bearer <token>'
 ```
 
+Google sign-in is the same session by another route: set `GOOGLE_CLIENT_IDS` and `POST /auth/google` with `{"idToken": "..."}` returns the same `{ token, user }` as `/auth/verify` (see "Google sign-in" below).
+
 | Script | What it does |
 |---|---|
 | `npm run dev` | Server with reload (`tsx watch`), loads `.env` if present |
@@ -41,7 +43,7 @@ curl localhost:3000/me -H 'authorization: Bearer <token>'
 | `npm run db:generate` | Diff `src/db/schema.ts` into a new SQL migration in `drizzle/` |
 | `npm run db:migrate` | Apply migrations to `DATABASE_URL` (or the local PGlite dir) |
 
-Config is environment-only; see [`.env.example`](.env.example). `AUTH_SECRET` and `DATABASE_URL` are required when `NODE_ENV=production`. `WEB_APP_URL` (default `http://localhost:5173`) is the web app origin used by invite pages. Migrations also run on server boot.
+Config is environment-only; see [`.env.example`](.env.example). `AUTH_SECRET` and `DATABASE_URL` are required when `NODE_ENV=production`. `WEB_APP_URL` (default `http://localhost:5173`) is the web app origin used by invite pages. `GOOGLE_CLIENT_IDS` (optional, comma-separated OAuth client ids) turns on Google sign-in; unset, `POST /auth/google` answers `503 GOOGLE_NOT_CONFIGURED` and everything else works. Migrations also run on server boot.
 
 ## Layout
 
@@ -57,6 +59,7 @@ src/
   config/scoring.ts     normalisation curves, puzzle epochs, streak/group-bonus/clan rules, policy flags
   db/schema.ts          all tables; client.ts picks PGlite vs node-postgres; migrate.ts
   email/sender.ts       EmailSender interface + console (dev) and in-memory (tests) senders
+  modules/auth/google.ts GoogleVerifier interface + jose implementation (tests inject a fake)
   lib/                  errors (AppError + uniform error shape), crypto helpers
   plugins/auth.ts       Bearer-token preHandler
   modules/<area>/       routes.ts (HTTP + Zod parsing) and service.ts (logic + queries)
@@ -67,7 +70,16 @@ To add an area (results, leaderboards, chat, devices): create `src/modules/<area
 
 ## Endpoints
 
-Implemented now: `GET /health`, `POST /auth/start`, `POST /auth/verify`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `GET /games`, `POST /groups`, `POST /groups/join`, `GET /groups`, `GET /groups/{id}`, `PATCH /groups/{id}`, `POST /groups/{id}/leave`, `GET /groups/{id}/today`, `GET /groups/{id}/leaderboard`, `POST /results`, `GET /results/today`, `GET /leaderboards/players`, `GET /leaderboards/clans`, `GET`/`POST /chat/{gameId}/{scope}`, `GET /chat/ws` (WebSocket), `POST /devices`, `GET /join/{code}`. Nothing is spec-only any more.
+Implemented now: `GET /health`, `POST /auth/start`, `POST /auth/verify`, `POST /auth/google`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `GET /games`, `POST /groups`, `POST /groups/join`, `GET /groups`, `GET /groups/{id}`, `PATCH /groups/{id}`, `POST /groups/{id}/leave`, `GET /groups/{id}/today`, `GET /groups/{id}/leaderboard`, `POST /results`, `GET /results/today`, `GET /leaderboards/players`, `GET /leaderboards/clans`, `GET`/`POST /chat/{gameId}/{scope}`, `GET /chat/ws` (WebSocket), `POST /devices`, `GET /join/{code}`. Nothing is spec-only any more.
+
+## Google sign-in
+
+`POST /auth/google` with `{ "idToken": "<Google ID token>" }` returns 200 with `{ token, user }`, identical to `POST /auth/verify` (both go through `openSession` in `modules/auth/service.ts`).
+
+- **Verification** (`modules/auth/google.ts`, library: `jose`): RS256 signature against Google's published keys (`https://www.googleapis.com/oauth2/v3/certs`, fetched lazily and cached by jose), issuer `accounts.google.com` or `https://accounts.google.com`, expiry, audience in `GOOGLE_CLIENT_IDS`, and `email_verified === true`. Other algorithms (including `none`) are refused.
+- **Errors.** Any bad token is `401 INVALID_GOOGLE_TOKEN` with a fixed message, never saying which check failed. The token is never logged. No `GOOGLE_CLIENT_IDS` is `503 GOOGLE_NOT_CONFIGURED` (checked before the body), and the server still starts. A failure to reach Google's key endpoint is not a bad token; it surfaces as a 500 and is logged.
+- **Identity.** The lowercased email is the single identity, so the same address via code and via Google is the same user and Google adds no new tables (no schema change). First login creates the user with the token's `given_name` (else `name`) as display name if it is 1 to 40 characters after trimming, otherwise the usual default (local part of the email). An existing user is never renamed.
+- **Testing.** The verifier is an interface on `AppContext.googleVerifier` (like `EmailSender`); tests inject `FakeGoogleVerifier` (`test/helpers.ts`) and exercise the real `JoseGoogleVerifier` with a locally generated key (`test/google-auth.test.ts`), so nothing touches the network. Real Google tokens are unverified end to end; see "Decisions to review".
 
 ## Chat
 
@@ -108,6 +120,7 @@ Without a result the subscribe frame answers `CHAT_LOCKED`, which is also a fine
 ## Decisions to review
 
 - **Auth:** 6-digit OTP, HMAC-hashed, 10 minute expiry, single use, burned after 5 wrong guesses, max 5 codes per email per 15 minutes (counted in the DB so it works across instances). Sessions are opaque 256-bit tokens, stored as SHA-256, valid 90 days. `POST /auth/start` always returns 204 so it cannot enumerate accounts.
+- **Google sign-in** was requested by the project lead on 2026-12-16 (not in the original handout). Kai, please review: it adds one dependency (`jose`), one endpoint (`POST /auth/google`), two error codes (`INVALID_GOOGLE_TOKEN`, `GOOGLE_NOT_CONFIGURED`) and the `GOOGLE_CLIENT_IDS` env var. Open choices: no rate limit on the endpoint yet (Google's signature check is the gate); we trust Google's `email_verified` and do not link by Google `sub`, so an email change on the Google side creates a new user; there is no account-linking prompt between code and Google logins because the email is the identity.
 - **Day boundaries:** see "Results, scoring, streaks and the group bonus" below.
 - **Scoring weights** live in `src/config/games.ts` and are never serialized (`toPublicGame`). Everything else (curves, streak/bonus/clan rules, policy flags) is in `src/config/scoring.ts`.
 - **Games table:** the catalog stays in code (source of truth); the `games` table mirrors ids so foreign keys work, and is upserted on boot.
@@ -131,9 +144,10 @@ All tunables are in [`src/config/scoring.ts`](src/config/scoring.ts) (curves, ep
 | Globle | globe-emoji header with `Mon D, YYYY`, coloured squares or "N tries" | **Unverified**: reconstructed and kept tolerant. No puzzle number; validated by the header date. |
 | NYT Mini | sentence with a clock time (`0:42`, `1:02:03`), optional date (`M/D/YYYY`) | **Unverified** wording; a bare time is accepted when sent for this game. |
 | NYT Crossword | same, needs the word "Crossword" | **Unverified**, same as the Mini. |
-| Krillion, Noillirk, Minellion, Cut the Shape, Poople, Minute Cryptic, neal.fun | generic fallback | Any non-blank text; flat participation score (50). One result per game per game-day. |
+| Krillion | `Krillion #154 🦐`, score on the next line, one emoji per prompt | Parsed from **two real shares** (2026-12-16, identical via the app's Share and Copy; both puzzle #154): the score line and the 7-emoji row match. The header 🦐 is branding (same at 100 and 355 points) and is ignored; ⬛ is a missed prompt (counted); the other prompt emoji meanings are unknown (stored, not scored). Scoring uses the game's results-screen tiers (read 2026-12-16: 0-150 Plankton, 151-250 Schooler, 251-350 Rare, 351-449 Deep cut, 450+ "One in a krillion"): `min(score / 450, 1) * 100` (`SCORING.krillion.topTierScore`), so 355 is about 79 and 450+ is full marks. 700 (7 prompts at most 100 each, third-party guides) is only a plausibility limit: a higher score is unparseable. Epoch #1 = 2026-07-16 rests on one puzzle number (#154 = 2026-12-16). |
+| Noillirk, Minellion, Cut the Shape, Poople, Minute Cryptic, neal.fun | generic fallback | Any non-blank text; flat participation score (50). One result per game per game-day. |
 
-Text that is clearly another game's share (for example Wordle text sent as Connections) is rejected with `WRONG_GAME`.
+Text that is clearly another game's share (for example Wordle text sent as Connections, or a Krillion share sent for any other game) is rejected with `WRONG_GAME`. Krillion text that does not parse (no score line, score over 700) follows the `UNPARSEABLE` policy below; it gets no generic participation credit.
 
 **Game-day and "today's puzzle".** Each result belongs to a *game-day* (`results.game_day`, a calendar date label). `LOCAL_MIDNIGHT` games use the request's optional `timezone` (a valid one that differs from the profile is saved to the profile, an invalid one is ignored), else the profile timezone (`PATCH /me`), else UTC. `UTC_AT HH:MM` games use the UTC date of `now - HH:MM`. Numbered puzzles are mapped to a date (`PUZZLE_EPOCHS`), dated ones use the printed date; a puzzle within +-1 day of the player's game-day is accepted (timezone skew, `PUZZLE_DAY_TOLERANCE`), anything else is `WRONG_PUZZLE`. An accepted result counts on the puzzle's own date. Games with no puzzle number or date count on the player's game-day. `chatUnlocked` is true when the result's game-day is the player's current one or later.
 
@@ -159,7 +173,7 @@ Text that is clearly another game's share (for example Wordle text sent as Conne
 3. **Clan aggregate.** Sum favours big groups; per-member average is the alternative (`CLANS.aggregate`). Group size caps would also blunt it.
 4. **Streak rules.** Any accepted result on a day counts, regardless of game. Should it require specific games, or give bonus points for long streaks?
 5. **Per-game weights** are all 1 and the curves are first guesses; the dev owns real values. NYT Crossword difficulty varies by weekday and has one curve.
-6. **Unverified formats.** Globle, NYT Mini and NYT Crossword share text, Worldle's emoji body, and the whole Krillion/Noillirk/Minellion/Cut the Shape/Poople/Minute Cryptic family are guesses or generic until someone pastes real share text. Worldle's epoch rests on one third-party page.
+6. **Unverified formats.** Globle, NYT Mini and NYT Crossword share text, Worldle's emoji body, and the whole Noillirk/Minellion/Cut the Shape/Poople/Minute Cryptic family are guesses or generic until someone pastes real share text. Krillion is parsed from one real sample: its epoch (#1 = 2026-07-16), the 700 plausibility limit, and what the emoji mean are unconfirmed, so re-check when more shares arrive. Worldle's epoch rests on one third-party page.
 7. **Reset rules for the NYT crosswords.** Reporting says the Mini rolls over at 10pm US Eastern on weekdays (not local midnight), but `ResetRule` only has `LOCAL_MIDNIGHT | UTC_AT`; both are `LOCAL_MIDNIGHT` for now. They also only validate a puzzle when the text carries a date.
 8. **Replays.** The +-1 day tolerance lets a player submit yesterday's puzzle and fill yesterday's streak day retroactively. Set `PUZZLE_DAY_TOLERANCE` to 0 to forbid, at the cost of skewed-timezone false rejects.
 9. **Group bonus uses current membership**, not membership at play time.

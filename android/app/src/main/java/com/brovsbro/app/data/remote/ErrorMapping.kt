@@ -13,17 +13,20 @@ import com.brovsbro.app.data.model.ResultException
  */
 
 /** What the failing auth call was doing; some codes mean different things per call. */
-enum class AuthOp { START, VERIFY, ME, UPDATE_NAME }
+enum class AuthOp { START, VERIFY, GOOGLE, ME, UPDATE_NAME }
 
 fun ApiException.toAuthException(op: AuthOp): AuthException = when (this) {
     is ApiException.Io -> AuthException.Network()
     is ApiException.Http -> when {
         code == ErrorCodes.RATE_LIMITED || status == 429 -> AuthException.RateLimited(retryAfterSeconds)
         code == ErrorCodes.INVALID_CODE -> AuthException.InvalidCode()
+        code == ErrorCodes.INVALID_GOOGLE_TOKEN -> AuthException.InvalidGoogleToken()
+        code == ErrorCodes.GOOGLE_NOT_CONFIGURED -> AuthException.GoogleNotConfigured()
         code == ErrorCodes.UNAUTHORIZED -> AuthException.NotSignedIn()
         code == ErrorCodes.VALIDATION_ERROR -> when (op) {
             AuthOp.START -> AuthException.InvalidEmail()
             AuthOp.VERIFY -> AuthException.InvalidCode()
+            AuthOp.GOOGLE -> AuthException.InvalidGoogleToken()
             AuthOp.UPDATE_NAME -> AuthException.InvalidDisplayName()
             AuthOp.ME -> AuthException.Network()
         }

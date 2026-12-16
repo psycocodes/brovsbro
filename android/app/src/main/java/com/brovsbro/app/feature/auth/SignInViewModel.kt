@@ -18,7 +18,10 @@ import kotlinx.coroutines.launch
 
 enum class SignInStep { EMAIL, CODE }
 
-enum class SignInError { INVALID_EMAIL, INVALID_CODE, RATE_LIMITED, NETWORK, UNKNOWN }
+enum class SignInError {
+    INVALID_EMAIL, INVALID_CODE, RATE_LIMITED, NETWORK, UNKNOWN,
+    GOOGLE_NO_ACCOUNT, GOOGLE_FAILED, GOOGLE_NOT_CONFIGURED,
+}
 
 data class SignInUiState(
     val step: SignInStep = SignInStep.EMAIL,
@@ -30,22 +33,37 @@ data class SignInUiState(
     val retryAfterSeconds: Int? = null,
     /** Seconds until "resend" is allowed again; 0 means allowed. */
     val resendSecondsLeft: Int = 0,
+    /** A Google client id is configured, so "Continue with Google" is the main action. */
+    val googleEnabled: Boolean = false,
+    /** Whether the email-code flow may be reached from the Google screen (debug builds only). */
+    val emailFallbackAllowed: Boolean = true,
+    /** The user chose "Use an email code instead". Irrelevant when [googleEnabled] is false. */
+    val emailRequested: Boolean = false,
 ) {
     val canSubmitEmail: Boolean get() = !isLoading && isPlausibleEmail(email)
     val canSubmitCode: Boolean get() = !isLoading && code.length == CODE_LENGTH
     val canResend: Boolean get() = !isLoading && resendSecondsLeft == 0
+
+    /** The email/code form is on screen: always without Google, otherwise only when asked for. */
+    val showEmailFlow: Boolean get() = !googleEnabled || emailRequested
+    val canTryGoogle: Boolean get() = googleEnabled && !isLoading
 }
 
 /**
- * Two-step sign-in: email, then the 6-digit code. Success is observed through
+ * Sign-in: "Continue with Google" when [googleEnabled], otherwise (or when the user asks for it) two
+ * steps, email then the 6-digit code. Success is observed through
  * [AuthRepository.session] (the nav host reacts to it), not through this state.
  */
 class SignInViewModel(
     private val auth: AuthRepository,
     private val resendCooldownSeconds: Int = DEFAULT_RESEND_COOLDOWN_SECONDS,
+    googleEnabled: Boolean = false,
+    emailFallbackAllowed: Boolean = true,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(SignInUiState())
+    private val _state = MutableStateFlow(
+        SignInUiState(googleEnabled = googleEnabled, emailFallbackAllowed = emailFallbackAllowed),
+    )
     val state: StateFlow<SignInUiState> = _state.asStateFlow()
 
     private var cooldownJob: Job? = null
@@ -89,6 +107,60 @@ class SignInViewModel(
             auth.startSignIn(s.email)
             _state.update { it.copy(isLoading = false, code = "") }
             startCooldown()
+        }
+    }
+
+    /**
+     * Asks [google] for an account, then exchanges its id token for a session. A cancelled sheet is
+     * silent; every other outcome that does not sign in sets an error. Ignored while a request runs.
+     */
+    fun signInWithGoogle(google: GoogleSignInClient) {
+        if (!_state.value.canTryGoogle) return
+        _state.update { it.copy(isLoading = true, error = null, retryAfterSeconds = null) }
+        viewModelScope.launch {
+            try {
+                when (val result = google.signIn()) {
+                    is GoogleSignInResult.Success -> {
+                        auth.signInWithGoogle(result.idToken)
+                        _state.update { it.copy(isLoading = false) }
+                    }
+                    GoogleSignInResult.Cancelled -> _state.update { it.copy(isLoading = false) }
+                    GoogleSignInResult.NoAccount -> failGoogle(SignInError.GOOGLE_NO_ACCOUNT)
+                    GoogleSignInResult.Failed -> failGoogle(SignInError.GOOGLE_FAILED)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failGoogle(
+                    when (e) {
+                        is AuthException.Network -> SignInError.NETWORK
+                        is AuthException.GoogleNotConfigured -> SignInError.GOOGLE_NOT_CONFIGURED
+                        else -> SignInError.GOOGLE_FAILED
+                    },
+                )
+            }
+        }
+    }
+
+    private fun failGoogle(error: SignInError) {
+        _state.update { it.copy(isLoading = false, error = error) }
+    }
+
+    /** "Use an email code instead". */
+    fun showEmailFlow() {
+        if (_state.value.isLoading) return
+        _state.update { it.copy(emailRequested = true, error = null, retryAfterSeconds = null) }
+    }
+
+    /** Back from the email flow to "Continue with Google". */
+    fun showGoogleFlow() {
+        if (_state.value.isLoading) return
+        cooldownJob?.cancel()
+        _state.update {
+            it.copy(
+                emailRequested = false, step = SignInStep.EMAIL, code = "", error = null,
+                retryAfterSeconds = null, resendSecondsLeft = 0,
+            )
         }
     }
 

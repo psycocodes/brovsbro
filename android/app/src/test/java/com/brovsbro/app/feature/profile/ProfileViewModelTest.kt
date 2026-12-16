@@ -39,6 +39,7 @@ class ProfileViewModelTest {
 
         override suspend fun startSignIn(email: String) = Unit
         override suspend fun verify(email: String, code: String) = Unit
+        override suspend fun signInWithGoogle(idToken: String) = Unit
         override suspend fun signOut() {
             signedOut = true
             _session.value = null
@@ -156,5 +157,19 @@ class ProfileViewModelTest {
         assertTrue(auth.signedOut)
         assertNull(vm.state.value.user)
         assertFalse(vm.state.value.canSave)
+    }
+
+    @Test
+    fun `sign out also clears the google state`() = runTest {
+        var cleared = 0
+        val auth = ScriptedAuth(me)
+        val vm = ProfileViewModel(auth, clearGoogleState = { cleared++ })
+        advanceUntilIdle()
+
+        vm.signOut()
+        advanceUntilIdle()
+
+        assertEquals(1, cleared)
+        assertTrue(auth.signedOut)
     }
 }

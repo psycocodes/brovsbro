@@ -2,7 +2,7 @@ import { SCORING } from '../../../config/scoring.js';
 import { formatClock, parseClock, type ParsedShare } from './types.js';
 
 /**
- * Fallback for games whose share format is unknown (Krillion, Noillirk, Minellion, Cut the Shape,
+ * Fallback for games whose share format is unknown (Noillirk, Minellion, Cut the Shape,
  * Poople, Minute Cryptic, neal.fun games). Any non-blank text counts as proof of completion and
  * earns a flat participation score (SCORING.genericParticipation). We do not guess a puzzle id:
  * the key is the player's game-day, so one generic result per game per day.

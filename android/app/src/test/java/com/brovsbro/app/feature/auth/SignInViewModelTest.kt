@@ -213,6 +213,7 @@ class SignInViewModelTest {
             if (startFails) throw startFailure
         }
         override suspend fun verify(email: String, code: String) = throw AuthException.InvalidCode()
+        override suspend fun signInWithGoogle(idToken: String) = throw AuthException.InvalidGoogleToken()
         override suspend fun signOut() = Unit
         override suspend fun me(): User = throw AuthException.NotSignedIn()
         override suspend fun updateDisplayName(name: String): User = throw AuthException.NotSignedIn()

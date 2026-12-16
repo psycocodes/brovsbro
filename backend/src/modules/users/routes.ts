@@ -4,11 +4,11 @@ import type { RouteDeps } from '../../context.js';
 import { parse } from '../../lib/errors.js';
 import { isTimeZone } from '../../lib/time.js';
 import { currentAuth } from '../../plugins/auth.js';
-import { toProfile, updateProfile } from './service.js';
+import { displayNameSchema, toProfile, updateProfile } from './service.js';
 
 const patchBody = z
   .object({
-    displayName: z.string().trim().min(1).max(40),
+    displayName: displayNameSchema,
     timezone: z.string().max(64).refine(isTimeZone, 'must be an IANA time zone, e.g. Asia/Kolkata'),
   })
   .partial()

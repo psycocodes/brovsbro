@@ -30,7 +30,7 @@ import com.brovsbro.app.ui.components.ScreenScaffold
 @Composable
 fun ProfileScreen(onBack: () -> Unit) {
     val container = appContainer()
-    val vm = viewModel { ProfileViewModel(container.authRepository) }
+    val vm = viewModel { ProfileViewModel(container.authRepository, container::clearGoogleCredentialState) }
     val state by vm.state.collectAsStateWithLifecycle()
 
     ScreenScaffold(title = "Profile", onBack = onBack) { padding ->

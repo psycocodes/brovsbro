@@ -27,6 +27,11 @@ interface BroVsBroApi {
     @POST("auth/verify")
     suspend fun verifyLogin(@Body body: VerifyLoginRequest): AuthSessionDto
 
+    /** Google id token in, same session shape as [verifyLogin]. */
+    @Headers("$NO_AUTH_HEADER: 1")
+    @POST("auth/google")
+    suspend fun googleLogin(@Body body: GoogleLoginRequest): AuthSessionDto
+
     /** [authorization] is passed explicitly because the local session is already cleared when this runs. */
     @POST("auth/logout")
     suspend fun logout(@Header("Authorization") authorization: String)

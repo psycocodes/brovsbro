@@ -81,6 +81,44 @@ Models follow `backend/api/openapi.yaml`; timestamps are epoch millis, parsed fr
 
 **Sign-in errors.** `AuthException.RateLimited` shows "Too many codes requested. Try again in N min" (from `Retry-After`; "in a few minutes" when the server did not say).
 
+### Google sign-in
+
+Optional, off by default. With `brovsbro.googleWebClientId` set, the sign-in screen shows one main action, "Continue with Google", and the email-code flow becomes a small "Use an email code instead" link that exists **only in debug builds** (release builds are Google-only). Without it the screen is the email-code flow, exactly as before.
+
+**How it works.**
+
+1. `feature/auth/GoogleSignInClient.kt`: `GoogleSignInClient.signIn()` returns a typed `GoogleSignInResult` (`Success(idToken)`, `Cancelled`, `NoAccount`, `Failed`). `CredentialManagerGoogleSignInClient` implements it with AndroidX Credential Manager and `GetSignInWithGoogleOption` (the explicit button flow, not One Tap), passing `BuildConfig.GOOGLE_WEB_CLIENT_ID` as the server client id. It needs an Activity context, so `SignInScreen` builds one per composition (`AppContainer.googleSignInClient(context)`) and hands it to `SignInViewModel.signInWithGoogle(client)`; the ViewModel never holds the Activity.
+2. `AuthRepository.signInWithGoogle(idToken)`. Remote: `POST /auth/google {idToken}` returns `{token, user}` like `/auth/verify`, then the same post-sign-in work (session saved, time zone sent). It is a login call: no bearer token, and a 401 never clears a session. Errors: 401 `INVALID_GOOGLE_TOKEN` -> `AuthException.InvalidGoogleToken`, 503 `GOOGLE_NOT_CONFIGURED` -> `AuthException.GoogleNotConfigured`, IO -> `Network`. Fake (no `apiBaseUrl`): reads `email` and `name` from the id token's payload **without verifying it** (`data/fake/FakeGoogleToken.kt`), so a fake-data build works with a real Google account; never use that parser for real auth.
+3. UI: a cancelled sheet is silent. No Google account, a failed sheet, offline, and "not set up on the server" each show a short message; the button is disabled and a spinner shown while a request runs, so double taps do nothing.
+4. Sign out (`ProfileViewModel.signOut`) also calls `CredentialManager.clearCredentialState` via `AppContainer.clearGoogleCredentialState()` (fire-and-forget on the app scope, failures ignored), so the next sign-in can pick another account.
+5. R8: no rules to add. `credentials-play-services-auth` ships the keep rule Credential Manager needs; re-check the AARs' `proguard.txt` when bumping `credentials` / `googleid` in `gradle/libs.versions.toml`.
+
+**Build config.** Put the id in `android/local.properties` (git-ignored) or pass it with `-P`; don't commit a real value (it is not a secret, but keeps forks and environments separate):
+
+```sh
+./gradlew installDebug -Pbrovsbro.apiBaseUrl=http://10.0.2.2:3000 -Pbrovsbro.googleWebClientId=1234-abc.apps.googleusercontent.com
+```
+
+It is a compile-time constant like the API URL: rebuild after changing it.
+
+**Google Cloud setup** (one project, *APIs & Services > Credentials*; the OAuth consent screen must be configured first, and while it is in "Testing" only listed test users can sign in):
+
+1. Create an OAuth client of type **Web application**. Its client id is the one that goes in `brovsbro.googleWebClientId` **and** in the backend's `GOOGLE_CLIENT_IDS` (the id token's audience is the web client, which is how the backend verifies it).
+2. Create an OAuth client of type **Android** with package name `com.brovsbro.app` and the **SHA-1 of the certificate that signs the APK**. Its id is not used in code; Google matches the app by package name plus SHA-1. Add one Android client per signing key (your debug key, each teammate's debug key, the release key).
+
+**Debug SHA-1.** Either of:
+
+```sh
+cd android && ./gradlew signingReport            # look for Variant: debug, SHA1
+keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android
+```
+
+(On Windows the keystore is `%USERPROFILE%\.android\debug.keystore`.) Every machine has its own debug keystore, so each developer's SHA-1 must be registered as its own Android client. A new key can take a few minutes to take effect.
+
+**APKs built by CI will not work with Google sign-in.** The CI runner generates a fresh debug keystore on every run, so its SHA-1 is not registered and Google answers with a generic failure ("Google sign-in didn't work"). Test Google sign-in with a build signed by a registered key (your own debug build, or a release build signed with the registered release key); the CI artifact is fine for the email-code flow.
+
+**What cannot be checked without real ids.** The account sheet, the id token's contents, and `POST /auth/google` against a real backend. Everything else (ViewModel, repositories, error mapping, token parsing) is covered by unit tests; `NoCredentialException` is what Credential Manager reports for "no Google account on the device", so verify that message on a device without one.
+
 ## Talking to the backend
 
 By default the app runs on in-memory fakes. To use the real API, point it at a backend:
@@ -94,7 +132,7 @@ cd android
 ./gradlew installDebug -Pbrovsbro.apiBaseUrl=http://10.0.2.2:3000
 ```
 
-Or put `brovsbro.apiBaseUrl=http://10.0.2.2:3000` in `android/local.properties` (git-ignored) and build as usual. `10.0.2.2` is the host machine as seen from the Android emulator. On a real phone use `adb reverse tcp:3000 tcp:3000` and `http://localhost:3000`, or the machine's LAN address. Debug builds allow cleartext HTTP/WS only to `10.0.2.2` and `localhost` (`app/src/debug/res/xml/network_security_config.xml`); anything else, and every release build, needs HTTPS.
+Or put `brovsbro.apiBaseUrl=http://10.0.2.2:3000` (and optionally `brovsbro.googleWebClientId=...`, see [Google sign-in](#google-sign-in)) in `android/local.properties` (git-ignored) and build as usual. `10.0.2.2` is the host machine as seen from the Android emulator. On a real phone use `adb reverse tcp:3000 tcp:3000` and `http://localhost:3000`, or the machine's LAN address. Debug builds allow cleartext HTTP/WS only to `10.0.2.2` and `localhost` (`app/src/debug/res/xml/network_security_config.xml`); anything else, and every release build, needs HTTPS.
 
 **How the switch works.** `BuildConfig.API_BASE_URL` is the Gradle property without a trailing `/`. `AppContainer` binds the `Remote*` repositories when it is non-empty and the `Fake*` ones when it is empty (the default, so a plain checkout builds and runs with no backend). It is all-or-nothing on purpose: the fakes depend on each other (chat locks, group progress). It is a compile-time constant, so rebuild after changing it.
 

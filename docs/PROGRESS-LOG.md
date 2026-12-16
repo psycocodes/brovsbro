@@ -24,6 +24,21 @@ Shared log for everyone working on Bro vs Bro: humans **and** their agents. Read
 
 ## Entries
 
+### 2026-12-16 — Letsbecool + Claude — First phone test, Google sign-in
+**Done:**
+- First run on a real phone (Nothing Phone, Android 17). All 12 games open. Wordle and Krillion shares are captured in the app; Paste and staying signed in work.
+- Fixed two bugs found there: an ad with a bad certificate covered a working game with "The game didn't load" (Krillion), and games saw a screen height of 0, which broke Connections and Minellion.
+- Google sign-in in the app and backend. Not tested with a real Google account: it needs OAuth client ids.
+- Krillion share parser from two real shares. 450+ (the game's top tier) scores full marks.
+**Decisions:** Google sign-in becomes the main method; email codes stay for development (also in CLAUDE.md).
+**Needs:**
+- @Kai — review `POST /auth/google` and the Krillion scoring. With Google sign-in we no longer need an email provider for v1.
+- @Letsbecool — create the Google Cloud OAuth clients (steps in `android/README.md`).
+- @all — NYT Mini now asks for a subscription, like the Crossword. Keep them in v1?
+- @Mohikshit — is Cut the Shape really cutle.net? Its latest puzzle is from Sep 28.
+**Next:** Collect real shares from the other games; run the app against the backend.
+**Links:** `docs/games.md`, `android/V1-CHECKLIST.md`
+
 ### 2026-12-16 — Letsbecool + Claude — Backend merged, Android v1 polish
 **Done:**
 - Backend merged to `main` (PR #2) with Kai's OK. 166 tests.
