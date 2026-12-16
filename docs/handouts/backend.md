@@ -1,6 +1,6 @@
 # Handout: Backend and Auth (Kai)
 
-> **Status 2026-12-11:** this handout has been implemented on branch `backend/v1-proposal` with Kai's go-ahead (TypeScript + Fastify + Postgres). The contract now lives in `backend/api/openapi.yaml`; open questions for Kai are in `backend/README.md`. This file is kept for history.
+> **Status 2026-12-11:** this handout has been implemented in `backend/` (merged in PR #2) with Kai's go-ahead (TypeScript + Fastify + Postgres). The contract now lives in `backend/api/openapi.yaml`; open questions for Kai are in `backend/README.md`. This file is kept for history.
 
 From: Android (Letsbecool). What the clients need from you, and a proposal for the open "how do we detect done?" question. **You own the contract.** Treat everything below as a request, not a spec. Push back freely.
 
