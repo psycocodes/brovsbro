@@ -111,6 +111,12 @@ class ShareTextGameMatcherTest {
     }
 
     @Test
+    fun `krillion real share`() {
+        val match = only("Krillion #154 🦐\n355\n\n🦑🦑🐟🐟🏮🐟🦑")
+        assertEquals(GameMatch("krillion", MatchConfidence.HIGH), match)
+    }
+
+    @Test
     fun `krillion host mention`() {
         val text = "Krillion 11 Dec\nI beat 83% of players\n🟩🟩🟨🟩🟩🟥🟩\nkrillion.io"
         val match = only(text)

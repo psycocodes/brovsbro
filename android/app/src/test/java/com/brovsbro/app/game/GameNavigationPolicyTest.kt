@@ -4,6 +4,8 @@ import com.brovsbro.app.game.GameNavigationPolicy.Decision.BLOCK
 import com.brovsbro.app.game.GameNavigationPolicy.Decision.OPEN_EXTERNAL
 import com.brovsbro.app.game.GameNavigationPolicy.Decision.STAY
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GameNavigationPolicyTest {
@@ -59,6 +61,15 @@ class GameNavigationPolicyTest {
         assertEquals(BLOCK, GameNavigationPolicy.decide(wordle, "file:///sdcard/x.html"))
         assertEquals(BLOCK, GameNavigationPolicy.decide(wordle, "mailto:a@b.c"))
         assertEquals(BLOCK, GameNavigationPolicy.decide(wordle, "not a url"))
+    }
+
+    @Test
+    fun `only a failure on the page's own host counts as a page failure`() {
+        assertTrue(GameNavigationPolicy.isPageHost("https://krillion.io", "https://krillion.io/"))
+        assertTrue(GameNavigationPolicy.isPageHost("https://Krillion.io/daily", "https://krillion.io/app.js"))
+        assertFalse(GameNavigationPolicy.isPageHost("https://krillion.io", "https://sync.ads.example/px"))
+        assertFalse(GameNavigationPolicy.isPageHost("https://krillion.io", "https://shop.krillion.io/"))
+        assertFalse(GameNavigationPolicy.isPageHost("about:blank", "about:blank"))
     }
 
     @Test
